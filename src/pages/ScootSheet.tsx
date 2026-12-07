@@ -10,7 +10,7 @@ import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { alpha, useTheme } from '@mui/material/styles';
+import { useTheme } from '@mui/material/styles';
 import AddIcCallOutlined from '@mui/icons-material/AddIcCallOutlined';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import DataWarning from '../components/DataWarning';
@@ -61,12 +61,8 @@ export default function ScootSheet() {
         field: 'actions', headerName: '', width: 60, sortable: false, filterable: false, disableExport: true,
         renderCell: (p) => (
           <Tooltip title="Log call">
-            <IconButton
-              size="small" aria-label="Log call" color="primary"
-              onClick={(e) => { e.stopPropagation(); setCallFor(p.row); }}
-              sx={{ bgcolor: (th) => alpha(th.palette.primary.main, 0.08), '&:hover': { bgcolor: (th) => alpha(th.palette.primary.main, 0.16) } }}
-            >
-              <AddIcCallOutlined sx={{ fontSize: 18 }} />
+            <IconButton size="small" aria-label="Log call" color="primary" onClick={(e) => { e.stopPropagation(); setCallFor(p.row); }}>
+              <AddIcCallOutlined fontSize="small" />
             </IconButton>
           </Tooltip>
         ),
@@ -75,7 +71,7 @@ export default function ScootSheet() {
         field: 'name', headerName: 'Party', width: 260,
         renderCell: (p) => (
           <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', height: '100%', lineHeight: 1.3, minWidth: 0 }}>
-            <Typography variant="body2" sx={{ fontWeight: 700 }} noWrap>{p.row.name}</Typography>
+            <Typography variant="body2" sx={{ fontWeight: 500 }} noWrap>{p.row.name}</Typography>
             <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
               {[p.row.code, p.row.owner, p.row.city].filter(Boolean).join(' · ')}
             </Typography>
@@ -95,20 +91,18 @@ export default function ScootSheet() {
         { field: `m${i}Amt`, headerName: `${mkLabel(k)} Amt`, type: 'number', width: 125, valueGetter: (_v, r) => r.last3[i].amount, valueFormatter: inr },
       ]),
       { field: 'avg3Qty', headerName: 'Avg 3M Qty', type: 'number', width: 120, valueFormatter: kg },
+      { field: 'gapKg', headerName: 'Monthly Gap', type: 'number', width: 130, valueFormatter: kg },
       {
-        field: 'gapKg', headerName: 'Monthly Gap', type: 'number', width: 130,
-        renderCell: (p) => (p.row.gapKg ? <Box component="span" sx={{ fontWeight: 750 }}>{fmtKg(p.row.gapKg)}</Box> : '–'),
-      },
-      {
-        field: 'dropPct', headerName: 'Change', type: 'number', width: 100,
+        // % change vs the same month last year; meaningless when last year was zero, so blank there
+        field: 'dropPct', headerName: 'Change vs LY', type: 'number', width: 120,
+        valueGetter: (_v, r) => (r.lyMonth.qty > 0 ? r.dropPct : null),
         renderCell: (p) => {
-          const v = p.row.dropPct;
-          if (!v) return '–';
-          const neg = v < 0;
+          const v = p.value as number | null;
+          if (v === null || v === undefined) return '–';
           return (
-            <Box component="span" sx={{ fontWeight: 700, px: 0.9, py: 0.25, borderRadius: 99, fontSize: 12.5, color: neg ? '#b3261e' : '#0f6b43', bgcolor: neg ? alpha('#b3261e', 0.1) : alpha('#0f6b43', 0.1) }}>
+            <Typography variant="body2" component="span" color={v < 0 ? 'error' : v > 0 ? 'success.main' : 'text.primary'}>
               {v > 0 ? '+' : ''}{v}%
-            </Box>
+            </Typography>
           );
         },
       },
@@ -117,7 +111,7 @@ export default function ScootSheet() {
         valueGetter: (_v, r) => r.missedItems.length,
         renderCell: (p) => p.row.missedItems.length ? (
           <Tooltip title={<Box sx={{ whiteSpace: 'pre-line' }}>{p.row.missedItems.join('\n')}</Box>}>
-            <Chip size="small" label={`${p.row.missedItems.length} item${p.row.missedItems.length > 1 ? 's' : ''}`} variant="outlined" color="error" />
+            <Chip size="small" label={`${p.row.missedItems.length} item${p.row.missedItems.length > 1 ? 's' : ''}`} variant="outlined" />
           </Tooltip>
         ) : '–',
       },
@@ -143,16 +137,15 @@ export default function ScootSheet() {
   return (
     <Box>
       <PageHeader
-        eyebrow="Follow-up list"
         title="Scoot Sheet"
-        subtitle={<>{mkLabel(refMonth - 12)} last year vs {mkLabel(refMonth - 3)} – {mkLabel(refMonth - 1)} · <b>{rows.length}</b> parties</>}
+        subtitle={<>{mkLabel(refMonth - 12)} last year vs {mkLabel(refMonth - 3)} – {mkLabel(refMonth - 1)} · {rows.length} parties</>}
       />
       <DataWarning />
       <StatusCards counts={counts} total={filteredRows.length} value={group} onChange={setGroup} />
       <FilterBar />
 
       {phone ? (
-        <Stack spacing={1.25}>
+        <Stack spacing={1.5}>
           {rows.slice(0, shown).map((r) => (
             <PartyCard key={r.code} row={r} refMonth={refMonth} onOpen={() => open(r.code)} onCall={() => setCallFor(r)} />
           ))}
@@ -164,13 +157,12 @@ export default function ScootSheet() {
           )}
         </Stack>
       ) : (
-        <Card sx={{ overflow: 'hidden' }}>
-          <Box sx={{ height: 'calc(100vh - 360px)', minHeight: 460 }}>
+        <Card variant="outlined">
+          <Box sx={{ height: 'calc(100vh - 330px)', minHeight: 460 }}>
             <DataGrid
               rows={rows}
               columns={columns}
-              rowHeight={58}
-              columnHeaderHeight={46}
+              rowHeight={56}
               showToolbar
               disableRowSelectionOnClick
               onRowClick={(p) => open(String(p.id))}

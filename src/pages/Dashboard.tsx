@@ -50,13 +50,9 @@ export function ChartCard({ title, subtitle, children, height = 300, action }: {
 }
 
 const short = (s: string, n = 26) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
-const greeting = () => {
-  const h = new Date().getHours();
-  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
-};
 
 export default function Dashboard() {
-  const { model, data, filteredRows, refMonth } = useData();
+  const { model, filteredRows, refMonth } = useData();
   const t = useTheme();
   const viz = t.palette.mode === 'dark' ? VIZ.dark : VIZ.light;
   const navigate = useNavigate();
@@ -103,7 +99,7 @@ export default function Dashboard() {
     <Box>
       <PageHeader
         eyebrow={fyLabel(model.cyFyStart)}
-        title={`${greeting()}${data?.user.owner ? '' : `, ${data?.user.name ?? ''}`}`}
+        title="Dashboard"
         subtitle={<>Status for <b>{mkLabel(refMonth)}</b> · {mkLabel(refMonth - 12)} last year vs {mkLabel(refMonth - 3)} – {mkLabel(refMonth - 1)}</>}
       />
       <DataWarning />
