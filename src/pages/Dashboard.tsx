@@ -1,7 +1,9 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
+import ArrowForward from '@mui/icons-material/ArrowForward';
 import CardContent from '@mui/material/CardContent';
 import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
@@ -15,7 +17,14 @@ import { useTheme } from '@mui/material/styles';
 import { BarChart } from '@mui/x-charts/BarChart';
 import DataWarning from '../components/DataWarning';
 import FilterBar from '../components/FilterBar';
+import CurrencyRupee from '@mui/icons-material/CurrencyRupee';
+import ScaleOutlined from '@mui/icons-material/ScaleOutlined';
+import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
+import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
+import TrendingDown from '@mui/icons-material/TrendingDown';
+import PhoneInTalkOutlined from '@mui/icons-material/PhoneInTalkOutlined';
 import KpiTile from '../components/KpiTile';
+import PageHeader from '../components/PageHeader';
 import StatusChip from '../components/StatusChip';
 import { useData } from '../data/DataContext';
 import { STATUS_GROUPS, fyLabel, growthPct, monthlyTotals } from '../lib/analytics';
@@ -23,22 +32,31 @@ import { MONTHS_SHORT, fmtDate, fmtINRShort, fmtKg, fmtMT, mkLabel } from '../li
 import { KIND_COLORS } from '../lib/status';
 import { VIZ } from '../theme';
 
-export function ChartCard({ title, subtitle, children, height = 300 }: { title: string; subtitle?: string; children: React.ReactNode; height?: number }) {
+export function ChartCard({ title, subtitle, children, height = 300, action }: { title: string; subtitle?: string; children: React.ReactNode; height?: number; action?: React.ReactNode }) {
   return (
     <Card sx={{ height: '100%' }}>
       <CardContent>
-        <Typography variant="subtitle2">{title}</Typography>
-        {subtitle && <Typography variant="caption" color="text.secondary">{subtitle}</Typography>}
-        <Box sx={{ height, mt: 1 }}>{children}</Box>
+        <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
+          <Box sx={{ minWidth: 0 }}>
+            <Typography variant="subtitle1" sx={{ fontSize: 15.5 }}>{title}</Typography>
+            {subtitle && <Typography variant="caption" color="text.secondary">{subtitle}</Typography>}
+          </Box>
+          {action}
+        </Stack>
+        <Box sx={{ height, mt: 1.5 }}>{children}</Box>
       </CardContent>
     </Card>
   );
 }
 
 const short = (s: string, n = 26) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+const greeting = () => {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+};
 
 export default function Dashboard() {
-  const { model, filteredRows, refMonth } = useData();
+  const { model, data, filteredRows, refMonth } = useData();
   const t = useTheme();
   const viz = t.palette.mode === 'dark' ? VIZ.dark : VIZ.light;
   const navigate = useNavigate();
@@ -83,33 +101,32 @@ export default function Dashboard() {
 
   return (
     <Box>
-      <Stack direction="row" sx={{ alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', mb: 1 }}>
-        <Typography variant="h5">Dashboard</Typography>
-        <Typography variant="body2" color="text.secondary">
-          {fyLabel(model.cyFyStart)} · status for {mkLabel(refMonth)} (compares {mkLabel(refMonth - 12)} vs {mkLabel(refMonth - 3)}–{mkLabel(refMonth - 1)})
-        </Typography>
-      </Stack>
+      <PageHeader
+        eyebrow={fyLabel(model.cyFyStart)}
+        title={`${greeting()}${data?.user.owner ? '' : `, ${data?.user.name ?? ''}`}`}
+        subtitle={<>Status for <b>{mkLabel(refMonth)}</b> · {mkLabel(refMonth - 12)} last year vs {mkLabel(refMonth - 3)} – {mkLabel(refMonth - 1)}</>}
+      />
       <DataWarning />
       <FilterBar showSearch={false} />
 
       <Grid container spacing={2}>
-        <Grid size={{ xs: 12, sm: 6, lg: 2 }}>
-          <KpiTile label="Sales FYTD" value={fmtINRShort(d.cyAmt)} delta={growthPct(d.cyAmt, d.lyAmt)} deltaLabel={`LY ${fmtINRShort(d.lyAmt)}`} />
+        <Grid size={{ xs: 6, md: 4, xl: 2 }}>
+          <KpiTile icon={<CurrencyRupee />} label="Sales FYTD" value={fmtINRShort(d.cyAmt)} delta={growthPct(d.cyAmt, d.lyAmt)} deltaLabel={`LY ${fmtINRShort(d.lyAmt)}`} />
         </Grid>
-        <Grid size={{ xs: 12, sm: 6, lg: 2 }}>
-          <KpiTile label="Qty FYTD" value={fmtMT(d.cyQty)} delta={growthPct(d.cyQty, d.lyQty)} deltaLabel={`LY ${fmtMT(d.lyQty)}`} />
+        <Grid size={{ xs: 6, md: 4, xl: 2 }}>
+          <KpiTile icon={<ScaleOutlined />} label="Qty FYTD" value={fmtMT(d.cyQty)} delta={growthPct(d.cyQty, d.lyQty)} deltaLabel={`LY ${fmtMT(d.lyQty)}`} />
         </Grid>
-        <Grid size={{ xs: 12, sm: 6, lg: 2 }}>
-          <KpiTile label="Active parties" value={`${d.activeLast3} / ${filteredRows.length}`} sub="ordered in last 3 months" />
+        <Grid size={{ xs: 6, md: 4, xl: 2 }}>
+          <KpiTile icon={<StorefrontOutlined />} label="Active parties" value={`${d.activeLast3} / ${filteredRows.length}`} sub="ordered in last 3 months" />
         </Grid>
-        <Grid size={{ xs: 12, sm: 6, lg: 2 }}>
-          <KpiTile label="No order / down" value={String(d.atRisk.length)} sub="no order 3M / 2 months nil / down ≥ 40%" />
+        <Grid size={{ xs: 6, md: 4, xl: 2 }}>
+          <KpiTile icon={<WarningAmberRounded />} label="No order / down" value={String(d.atRisk.length)} sub="need a call first" />
         </Grid>
-        <Grid size={{ xs: 12, sm: 6, lg: 2 }}>
-          <KpiTile label="Monthly gap" value={fmtMT(d.gap)} sub={`vs ${mkLabel(refMonth - 12)}`} />
+        <Grid size={{ xs: 6, md: 4, xl: 2 }}>
+          <KpiTile icon={<TrendingDown />} label="Monthly gap" value={fmtMT(d.gap)} sub={`vs ${mkLabel(refMonth - 12)}`} />
         </Grid>
-        <Grid size={{ xs: 12, sm: 6, lg: 2 }}>
-          <KpiTile label={`Calls · ${mkLabel(refMonth)}`} value={String(d.calls)} sub={`${d.calledParties} parties called`} />
+        <Grid size={{ xs: 6, md: 4, xl: 2 }}>
+          <KpiTile icon={<PhoneInTalkOutlined />} label={`Calls · ${mkLabel(refMonth)}`} value={String(d.calls)} sub={`${d.calledParties} parties called`} />
         </Grid>
 
         <Grid size={{ xs: 12, lg: 8 }}>
@@ -181,10 +198,15 @@ export default function Dashboard() {
         <Grid size={12}>
           <Card>
             <CardContent>
-              <Typography variant="subtitle2">Call these first</Typography>
-              <Typography variant="caption" color="text.secondary">No order / down parties with no call logged in {mkLabel(refMonth)}, sorted by gap</Typography>
-              <Box sx={{ overflowX: 'auto' }}>
-                <Table size="small" sx={{ mt: 1, '& td, & th': { whiteSpace: 'nowrap' } }}>
+              <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
+                <Box>
+                  <Typography variant="subtitle1" sx={{ fontSize: 15.5 }}>Call these first</Typography>
+                  <Typography variant="caption" color="text.secondary">No order / down parties with no call logged in {mkLabel(refMonth)}, biggest gap first</Typography>
+                </Box>
+                <Button size="small" endIcon={<ArrowForward />} onClick={() => navigate('/scoot')}>Scoot Sheet</Button>
+              </Stack>
+              <Box sx={{ overflowX: 'auto', mx: -2.5 }}>
+                <Table size="small" sx={{ mt: 1.5, '& td, & th': { whiteSpace: 'nowrap' }, '& td:first-of-type, & th:first-of-type': { pl: 2.5 }, '& td': { py: 1.1 } }}>
                   <TableHead>
                     <TableRow>
                       <TableCell>Party</TableCell>
@@ -199,11 +221,11 @@ export default function Dashboard() {
                     {d.priority.map((r) => (
                       <TableRow key={r.code} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/party/${encodeURIComponent(r.code)}`)}>
                         <TableCell>
-                          <Typography variant="body2" sx={{ fontWeight: 600 }}>{r.name}</Typography>
+                          <Typography variant="body2" sx={{ fontWeight: 700 }}>{r.name}</Typography>
                           <Typography variant="caption" color="text.secondary">{r.code} · {r.city}</Typography>
                         </TableCell>
                         <TableCell><StatusChip status={r.status} /></TableCell>
-                        <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>{fmtKg(r.gapKg)}</TableCell>
+                        <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: 700 }}>{fmtKg(r.gapKg)}</TableCell>
                         <TableCell>{r.missedItems.length || '–'}</TableCell>
                         <TableCell>{r.lastCall ? `${fmtDate(r.lastCall.date)} · ${r.lastCall.outcome}` : '–'}</TableCell>
                         <TableCell>{r.coordinator || '–'}</TableCell>
