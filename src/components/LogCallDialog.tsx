@@ -37,8 +37,12 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
       setSalesman(owner ? (party.coordinator && data.salesmen.includes(party.coordinator) ? party.coordinator : localStorage.getItem('salesman') || '') : data.user.name);
       setOutcome('');
       setRemark('');
-      setContact(party.lastCall?.contact || party.owner || '');
-      setContactNo(party.lastCall?.contactNo || party.mobile || '');
+      // Like Code.gs: the newest non-empty contact / number from this party's calls,
+      // then the Code sheet's owner / mobile. Number keeps only its last 10 digits (+91 removed).
+      const lastWith = (k: 'contact' | 'contactNo') => party.calls.find((c) => String(c[k] || '').trim())?.[k] || '';
+      const digits10 = (s: string) => s.replace(/\D/g, '').slice(-10);
+      setContact(lastWith('contact') || party.owner || '');
+      setContactNo(digits10(lastWith('contactNo') || party.mobile || ''));
       setNext('');
       setErr(null);
     }
