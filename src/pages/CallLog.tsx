@@ -93,7 +93,7 @@ export default function CallLog() {
         <Grid size={{ xs: 6, md: 3 }}><KpiTile label="Calls this month" value={String(monthCalls.length)} /></Grid>
         <Grid size={{ xs: 6, md: 3 }}><KpiTile label="Parties called" value={String(new Set(monthCalls.map((c) => c.code || c.party)).size)} /></Grid>
         <Grid size={{ xs: 6, md: 3 }}><KpiTile label="“Order milega”" value={String(orderExpected)} sub="outcome this month" /></Grid>
-        <Grid size={{ xs: 6, md: 3 }}><KpiTile label="Red, not called" value={String(notCalledAtRisk)} /></Grid>
+        <Grid size={{ xs: 6, md: 3 }}><KpiTile label="No order / down, not called" value={String(notCalledAtRisk)} /></Grid>
 
         <Grid size={{ xs: 12, md: 5 }}>
           <ChartCard title="Outcomes" subtitle={`${mkLabel(refMonth)} · ${monthCalls.length} calls`} height={260}>

@@ -15,9 +15,8 @@ import FilterBar from '../components/FilterBar';
 import LogCallDialog from '../components/LogCallDialog';
 import StatusChip, { KindDot } from '../components/StatusChip';
 import { useData } from '../data/DataContext';
-import { KIND_DEFS, type ScootRow } from '../lib/analytics';
+import { STATUS_GROUPS, type ScootRow, type StatusGroup } from '../lib/analytics';
 import { fmtDate, fmtINR, fmtKg, mkLabel } from '../lib/format';
-import type { StatusKind } from '../lib/status';
 
 const kg = (v: number) => (v ? fmtKg(v) : '–');
 const inr = (v: number) => (v ? fmtINR(v) : '–');
@@ -28,18 +27,18 @@ export default function ScootSheet() {
   const navigate = useNavigate();
   const [callFor, setCallFor] = useState<ScootRow | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const kind = (params.get('kind') || '') as StatusKind | '';
+  const group = (params.get('status') || '') as StatusGroup | '';
 
-  const rows = useMemo(() => (kind ? filteredRows.filter((r) => r.status.kind === kind) : filteredRows), [filteredRows, kind]);
+  const rows = useMemo(() => (group ? filteredRows.filter((r) => r.status.group === group) : filteredRows), [filteredRows, group]);
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
-    for (const r of filteredRows) c[r.status.kind] = (c[r.status.kind] ?? 0) + 1;
+    for (const r of filteredRows) c[r.status.group] = (c[r.status.group] ?? 0) + 1;
     return c;
   }, [filteredRows]);
 
-  const setKind = (k: StatusKind | '') => {
-    if (k) params.set('kind', k);
-    else params.delete('kind');
+  const setGroup = (g: StatusGroup | '') => {
+    if (g) params.set('status', g);
+    else params.delete('status');
     setParams(params, { replace: true });
   };
 
@@ -121,15 +120,15 @@ export default function ScootSheet() {
       <DataWarning />
       <FilterBar />
       <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap', mb: 2 }}>
-        <Chip label={`All · ${filteredRows.length}`} onClick={() => setKind('')} variant={kind ? 'outlined' : 'filled'} color={kind ? 'default' : 'primary'} />
-        {KIND_DEFS.map((s) => (
+        <Chip label={`ALL · ${filteredRows.length}`} onClick={() => setGroup('')} variant={group ? 'outlined' : 'filled'} color={group ? 'default' : 'primary'} />
+        {STATUS_GROUPS.filter((s) => counts[s.key] || group === s.key).map((s) => (
           <Chip
-            key={s.kind}
+            key={s.key}
             icon={<Box sx={{ display: 'inline-flex', pl: 1 }}><KindDot kind={s.kind} /></Box>}
-            label={`${s.label} · ${counts[s.kind] ?? 0}`}
-            onClick={() => setKind(kind === s.kind ? '' : s.kind)}
-            variant={kind === s.kind ? 'filled' : 'outlined'}
-            color={kind === s.kind ? 'primary' : 'default'}
+            label={`${s.label} · ${counts[s.key] ?? 0}`}
+            onClick={() => setGroup(group === s.key ? '' : s.key)}
+            variant={group === s.key ? 'filled' : 'outlined'}
+            color={group === s.key ? 'primary' : 'default'}
           />
         ))}
       </Stack>
@@ -142,7 +141,7 @@ export default function ScootSheet() {
             rowHeight={52}
             showToolbar
             disableRowSelectionOnClick
-            onRowClick={(p) => navigate(`/party/${encodeURIComponent(String(p.id))}${kind ? `?kind=${kind}` : ''}`)}
+            onRowClick={(p) => navigate(`/party/${encodeURIComponent(String(p.id))}${group ? `?status=${group}` : ''}`)}
             initialState={{
               columns: {
                 columnVisibilityModel: {

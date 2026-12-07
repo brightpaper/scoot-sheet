@@ -18,7 +18,7 @@ import FilterBar from '../components/FilterBar';
 import KpiTile from '../components/KpiTile';
 import StatusChip from '../components/StatusChip';
 import { useData } from '../data/DataContext';
-import { KIND_DEFS, fyLabel, growthPct, monthlyTotals } from '../lib/analytics';
+import { STATUS_GROUPS, fyLabel, growthPct, monthlyTotals } from '../lib/analytics';
 import { MONTHS_SHORT, fmtDate, fmtINRShort, fmtKg, fmtMT, mkLabel } from '../lib/format';
 import { KIND_COLORS } from '../lib/status';
 import { VIZ } from '../theme';
@@ -49,7 +49,7 @@ export default function Dashboard() {
     const cy = monthlyTotals(model, codes, model.cyFyStart);
     const ly = monthlyTotals(model, codes, model.lyFyStart);
     const sum = (k: keyof (typeof filteredRows)[number]) => filteredRows.reduce((a, r) => a + (r[k] as number), 0);
-    const statusCounts = KIND_DEFS.map((s) => ({ ...s, count: filteredRows.filter((r) => r.status.kind === s.kind).length }));
+    const statusCounts = STATUS_GROUPS.map((s) => ({ ...s, count: filteredRows.filter((r) => r.status.group === s.key).length })).filter((s) => s.count > 0);
     const atRisk = filteredRows.filter((r) => r.status.kind === 'red');
     const activeLast3 = filteredRows.filter((r) => r.nilMonths < 3).length;
     const topGap = [...filteredRows].filter((r) => r.gapKg > 0).sort((a, b) => b.gapKg - a.gapKg).slice(0, 10);
@@ -103,7 +103,7 @@ export default function Dashboard() {
           <KpiTile label="Active parties" value={`${d.activeLast3} / ${filteredRows.length}`} sub="ordered in last 3 months" />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, lg: 2 }}>
-          <KpiTile label="Red parties" value={String(d.atRisk.length)} sub="no KG / down 2 months / down ≥ 40%" />
+          <KpiTile label="No order / down" value={String(d.atRisk.length)} sub="no order 3M / 2 months nil / down ≥ 40%" />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, lg: 2 }}>
           <KpiTile label="Monthly gap" value={fmtMT(d.gap)} sub={`vs ${mkLabel(refMonth - 12)}`} />
@@ -132,7 +132,7 @@ export default function Dashboard() {
             <BarChart
               layout="horizontal"
               yAxis={[{
-                scaleType: 'band', data: d.statusCounts.map((s) => s.label), width: 80,
+                scaleType: 'band', data: d.statusCounts.map((s) => s.label), width: 170,
                 colorMap: { type: 'ordinal', values: d.statusCounts.map((s) => s.label), colors: d.statusCounts.map((s) => KIND_COLORS[s.kind].fg) },
               }]}
               xAxis={[{ tickMinStep: 1 }]}
@@ -141,7 +141,7 @@ export default function Dashboard() {
               borderRadius={4}
               grid={{ vertical: true }}
               margin={{ left: 0, right: 16, top: 8, bottom: 0 }}
-              onItemClick={(_, item) => navigate(`/scoot?kind=${d.statusCounts[item.dataIndex].kind}`)}
+              onItemClick={(_, item) => navigate(`/scoot?status=${d.statusCounts[item.dataIndex].key}`)}
               sx={{ cursor: 'pointer' }}
             />
           </ChartCard>
@@ -182,7 +182,7 @@ export default function Dashboard() {
           <Card>
             <CardContent>
               <Typography variant="subtitle2">Call these first</Typography>
-              <Typography variant="caption" color="text.secondary">Red parties with no call logged in {mkLabel(refMonth)}, sorted by gap</Typography>
+              <Typography variant="caption" color="text.secondary">No order / down parties with no call logged in {mkLabel(refMonth)}, sorted by gap</Typography>
               <Box sx={{ overflowX: 'auto' }}>
                 <Table size="small" sx={{ mt: 1, '& td, & th': { whiteSpace: 'nowrap' } }}>
                   <TableHead>
@@ -210,7 +210,7 @@ export default function Dashboard() {
                       </TableRow>
                     ))}
                     {d.priority.length === 0 && (
-                      <TableRow><TableCell colSpan={6}><Typography variant="body2" color="text.secondary">Every red party has a call logged this month.</Typography></TableCell></TableRow>
+                      <TableRow><TableCell colSpan={6}><Typography variant="body2" color="text.secondary">Every no order / down party has a call logged this month.</Typography></TableCell></TableRow>
                     )}
                   </TableBody>
                 </Table>

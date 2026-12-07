@@ -7,6 +7,36 @@ export interface PartyStatus {
   label: string;
   kind: StatusKind;
   rank: number; // KIND_RANK — red first
+  group: StatusGroup; // the COMP sheet's status name without the number, e.g. "DOWN ≥ 40%"
+}
+
+/** Status names as the COMP sheet writes them, grouped so "DOWN 51%" and "DOWN 62%" count together. Order = urgency. */
+export const STATUS_GROUPS = [
+  { key: 'noOrder', label: 'NO ORDER · 3 MONTHS', kind: 'red' },
+  { key: 'down2', label: 'DOWN · 2 MONTHS NIL', kind: 'red' },
+  { key: 'downPct', label: 'DOWN ≥ 40%', kind: 'red' },
+  { key: 'watch1', label: 'WATCH · 1 MONTH NIL', kind: 'amber' },
+  { key: 'watchPct', label: 'WATCH · DOWN 15–40%', kind: 'amber' },
+  { key: 'uneven', label: 'UNEVEN · MONTH LOW', kind: 'amber' },
+  { key: 'new', label: 'NEW · RECENTLY STARTED', kind: 'fresh' },
+  { key: 'dormant', label: 'DORMANT · NO BUSINESS', kind: 'dormant' },
+  { key: 'up', label: 'UP', kind: 'green' },
+  { key: 'steady', label: 'STEADY', kind: 'green' },
+] as const satisfies readonly { key: string; label: string; kind: StatusKind }[];
+export type StatusGroup = (typeof STATUS_GROUPS)[number]['key'];
+
+export function statusGroup(label: string): StatusGroup {
+  const t = label.toUpperCase();
+  if (t.startsWith('NO ORDER')) return 'noOrder';
+  if (t.startsWith('DOWN ·')) return 'down2';
+  if (t.startsWith('DOWN')) return 'downPct';
+  if (t.startsWith('WATCH · 1')) return 'watch1';
+  if (t.startsWith('WATCH')) return 'watchPct';
+  if (t.startsWith('UNEVEN')) return 'uneven';
+  if (t.startsWith('NEW')) return 'new';
+  if (t.startsWith('DORMANT')) return 'dormant';
+  if (t.startsWith('UP')) return 'up';
+  return 'steady';
 }
 
 export interface MonthQA { monthKey: number; qty: number; amount: number }
@@ -67,13 +97,6 @@ export function fyLabel(startKey: number): string {
   return `FY ${y}-${String(y + 1).slice(2)}`;
 }
 
-export const KIND_DEFS: { kind: StatusKind; label: string }[] = [
-  { kind: 'red', label: 'Red' },
-  { kind: 'amber', label: 'Amber' },
-  { kind: 'fresh', label: 'New' },
-  { kind: 'dormant', label: 'Dormant' },
-  { kind: 'green', label: 'Green' },
-];
 
 export const parseISO = (s: string | null): Date | null => {
   if (!s) return null;
@@ -177,7 +200,7 @@ export function buildModel(data: ApiData, refMonth: number): Model {
       nilMonths: q.filter((x) => x === 0).length,
       gapKg: st.gap,
       dropPct: drop,
-      status: { label: st.label, kind: st.kind, rank: KIND_RANK[st.kind] },
+      status: { label: st.label, kind: st.kind, rank: KIND_RANK[st.kind], group: statusGroup(st.label) },
       callsThisMonth: monthCalls.length,
       callDays: [...new Set(monthCalls.map((c) => c.date!.getDate()))].sort((a, b) => a - b),
       calls: pc,

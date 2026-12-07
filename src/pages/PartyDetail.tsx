@@ -99,10 +99,11 @@ export default function PartyDetail() {
   }, [companyId, code]);
 
   // prev/next follow the Scoot Sheet order (same filters + status chip)
-  const kind = params.get('kind') || '';
-  const order = useMemo(() => (kind ? filteredRows.filter((r) => r.status.kind === kind) : filteredRows), [filteredRows, kind]);
+  const group = params.get('status') || '';
+  const order = useMemo(() => (group ? filteredRows.filter((r) => r.status.group === group) : filteredRows), [filteredRows, group]);
   const pos = order.findIndex((r) => r.code === code);
-  const go = (i: number) => navigate(`/party/${encodeURIComponent(order[i].code)}${kind ? `?kind=${kind}` : ''}`);
+  const qs = group ? `?status=${group}` : '';
+  const go = (i: number) => navigate(`/party/${encodeURIComponent(order[i].code)}${qs}`);
 
   const fu = useMemo(() => {
     if (!row) return null;
@@ -147,7 +148,7 @@ export default function PartyDetail() {
   return (
     <Box>
       <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
-        <Button component={RouterLink} to={`/scoot${kind ? `?kind=${kind}` : ''}`} startIcon={<ArrowBack />} size="small">Scoot Sheet</Button>
+        <Button component={RouterLink} to={`/scoot${qs}`} startIcon={<ArrowBack />} size="small">Scoot Sheet</Button>
         {pos >= 0 && (
           <Stack direction="row" sx={{ alignItems: 'center' }}>
             <IconButton aria-label="Previous party" disabled={pos <= 0} onClick={() => go(pos - 1)}><NavigateBefore /></IconButton>
