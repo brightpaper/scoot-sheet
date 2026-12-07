@@ -20,8 +20,11 @@ let clientP: Promise<AuthClient> | null = null;
 function makeClient(): Promise<AuthClient> {
   // trim: values pasted or piped into Vercel can carry a stray newline
   const env = (k: string) => (process.env[k] || '').trim();
-  const projectNumber = env('GCP_PROJECT_NUMBER');
-  const saEmail = env('GCP_SERVICE_ACCOUNT_EMAIL');
+  // Not secrets: the Scoot Sheet GCP project and its robot account. Env values win only if well-formed.
+  const pn = env('GCP_PROJECT_NUMBER');
+  const sa = env('GCP_SERVICE_ACCOUNT_EMAIL');
+  const projectNumber = /^\d+$/.test(pn) ? pn : process.env.VERCEL ? '986068636284' : '';
+  const saEmail = /^[\w.-]+@[\w.-]+\.iam\.gserviceaccount\.com$/.test(sa) ? sa : process.env.VERCEL ? 'scoot-sheet-api@scoot-sheet.iam.gserviceaccount.com' : '';
   if (projectNumber && saEmail) {
     const pool = env('GCP_WIF_POOL') || 'vercel';
     const provider = env('GCP_WIF_PROVIDER') || 'vercel';
@@ -37,9 +40,6 @@ function makeClient(): Promise<AuthClient> {
     );
   }
   const json = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
-  if (!json && process.env.VERCEL) {
-    return Promise.reject(new Error('Google Sheets access is not set up yet: set GCP_PROJECT_NUMBER and GCP_SERVICE_ACCOUNT_EMAIL in Vercel.'));
-  }
   const auth = json
     ? new GoogleAuth({ credentials: JSON.parse(json), scopes: SCOPES })
     : new GoogleAuth({ keyFile: process.env.GOOGLE_APPLICATION_CREDENTIALS || 'service-account.json', scopes: SCOPES });
