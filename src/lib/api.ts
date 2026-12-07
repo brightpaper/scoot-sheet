@@ -1,0 +1,148 @@
+/**
+ * Browser side of the app <-> Vercel API.
+ * The browser never touches the Google Sheet. It signs the user in with Google
+ * (an ID token, which only proves who they are) and the server decides what they may see.
+ */
+
+/* ---------- Types returned by /api ---------- */
+
+export interface ApiUser { ok: boolean; email: string; name: string; scope: string[]; owner: boolean; who: string }
+
+export interface ApiParty {
+  code: string;
+  name: string;
+  owner: string;
+  coordinator: string; // Sales Co-ordinator (Code sheet SalesP)
+  city: string;
+  area: string;
+  state: string;
+  gst: string;
+  mobile: string;
+  lastOrder: string | null; // yyyy-mm-dd
+  m: Record<string, [number, number]>; // monthKey -> [qty KG, amount]
+  g: Record<string, number[]>; // grade -> month keys bought
+  sm: Record<string, Record<string, number>>; // bill "Sales Man Name" -> monthKey -> qty
+}
+
+export interface ApiCall {
+  row: number;
+  date: string | null; // yyyy-mm-dd
+  party: string;
+  code: string;
+  coordinator: string;
+  remark: string;
+  outcome: string;
+  contact: string;
+  contactNo: string;
+  next: string | null;
+}
+
+export interface ApiBill {
+  date: string; bill: string; code: string; party: string; item: string;
+  reel: number; gsm: number; qty: number; amt: number; salesman: string; grade: string;
+}
+
+export interface ApiData {
+  user: ApiUser;
+  company: { id: string; name: string };
+  companies: { id: string; name: string }[];
+  salesmen: string[];
+  outcomes: string[];
+  outcomeColors: Record<string, string>;
+  historyMax: number;
+  parties: ApiParty[];
+  calls: ApiCall[];
+  minMonth: number | null;
+  maxMonth: number | null;
+  duplicatesRemoved: number;
+  loadedAt: string;
+}
+
+/* ---------- Google sign-in (ID token) ---------- */
+
+export const GOOGLE_CLIENT_ID: string = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
+const KEY = 'scoot_idt';
+
+interface GisId {
+  initialize: (cfg: { client_id: string; callback: (r: { credential: string }) => void; auto_select?: boolean; hd?: string; use_fedcm_for_prompt?: boolean }) => void;
+  renderButton: (el: HTMLElement, opts: Record<string, unknown>) => void;
+  prompt: () => void;
+  disableAutoSelect: () => void;
+}
+declare global {
+  interface Window { google?: { accounts: { id: GisId } } }
+}
+
+let gisReady: Promise<void> | null = null;
+export function loadGis(): Promise<void> {
+  if (window.google?.accounts?.id) return Promise.resolve();
+  gisReady ??= new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client';
+    s.async = true;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error('Could not load Google sign-in.'));
+    document.head.appendChild(s);
+  });
+  return gisReady;
+}
+
+function tokenExp(t: string): number {
+  try {
+    const p = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return (p.exp || 0) * 1000;
+  } catch {
+    return 0;
+  }
+}
+
+export function getToken(): string | null {
+  const t = sessionStorage.getItem(KEY);
+  if (t && tokenExp(t) > Date.now() + 30_000) return t;
+  if (t) sessionStorage.removeItem(KEY);
+  return null;
+}
+export const setToken = (t: string) => sessionStorage.setItem(KEY, t);
+export function signOut() {
+  sessionStorage.removeItem(KEY);
+  window.google?.accounts?.id?.disableAutoSelect();
+}
+
+/* ---------- Calls ---------- */
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, msg: string) { super(msg); this.status = status; }
+}
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const t = getToken();
+  const res = await fetch(path, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...(t ? { Authorization: `Bearer ${t}` } : {}), ...(init?.headers || {}) },
+  });
+  let body: { ok?: boolean; msg?: string } & Record<string, unknown>;
+  try {
+    body = await res.json();
+  } catch {
+    throw new ApiError(res.status, `Server error (HTTP ${res.status}).`);
+  }
+  if (!res.ok || !body.ok) {
+    if (res.status === 401) sessionStorage.removeItem(KEY);
+    throw new ApiError(res.status, body.msg || `HTTP ${res.status}`);
+  }
+  return body as T;
+}
+
+export const fetchData = (company: string, fresh = false) =>
+  call<ApiData>(`/api/data?company=${encodeURIComponent(company)}${fresh ? '&fresh=1' : ''}`);
+
+export const fetchBills = (company: string, code: string) =>
+  call<{ bills: ApiBill[] }>(`/api/bills?company=${encodeURIComponent(company)}&code=${encodeURIComponent(code)}`).then((r) => r.bills);
+
+export interface CallPayload {
+  company: string; code: string; outcome: string; remark: string;
+  contact: string; contactNo: string; next: string; salesman?: string;
+}
+export const postCall = (p: CallPayload) =>
+  call<{ call: ApiCall; msg: string }>('/api/call', { method: 'POST', body: JSON.stringify(p) });

@@ -1,0 +1,122 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { DEFAULT_COMPANY } from '../config';
+import { buildModel, type Model, type ScootRow } from '../lib/analytics';
+import { ApiError, fetchData, getToken, setToken, signOut as apiSignOut, type ApiCall, type ApiData } from '../lib/api';
+import { mk } from '../lib/format';
+
+export interface Filters {
+  coordinator: string; // '' = all
+  search: string;
+}
+
+interface Ctx {
+  companyId: string;
+  setCompanyId: (id: string) => void;
+  data: ApiData | null;
+  model: Model | null;
+  loading: boolean;
+  error: string | null;
+  needSignIn: boolean;
+  signIn: (idToken: string) => void;
+  signOut: () => void;
+  reload: (fresh?: boolean) => void;
+  refMonth: number;
+  setRefMonth: (k: number) => void;
+  filters: Filters;
+  setFilters: (f: Partial<Filters>) => void;
+  filteredRows: ScootRow[];
+  coordinators: string[];
+  addLocalCall: (c: ApiCall) => void;
+}
+
+const DataCtx = createContext<Ctx | null>(null);
+
+const now = new Date();
+const CURRENT_MONTH = mk(now.getFullYear(), now.getMonth());
+
+export function DataProvider({ children }: { children: ReactNode }) {
+  const [companyId, setCompanyIdState] = useState(() => localStorage.getItem('company') || DEFAULT_COMPANY);
+  const [data, setData] = useState<ApiData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [needSignIn, setNeedSignIn] = useState(false);
+  const [nonce, setNonce] = useState({ n: 0, fresh: false });
+  const [refMonth, setRefMonth] = useState(CURRENT_MONTH);
+  const [filters, setFiltersState] = useState<Filters>({ coordinator: '', search: '' });
+
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    setError(null);
+    fetchData(companyId, nonce.fresh)
+      .then((d) => {
+        if (!alive) return;
+        setData(d);
+        setNeedSignIn(false);
+      })
+      .catch((e: Error) => {
+        if (!alive) return;
+        if (e instanceof ApiError && e.status === 401) {
+          setNeedSignIn(true);
+          setData(null);
+        } else {
+          setError(e.message);
+          setData(null);
+        }
+      })
+      .finally(() => alive && setLoading(false));
+    return () => { alive = false; };
+  }, [companyId, nonce]);
+
+  const setCompanyId = useCallback((id: string) => {
+    localStorage.setItem('company', id);
+    setCompanyIdState(id);
+    setFiltersState({ coordinator: '', search: '' });
+  }, []);
+
+  const model = useMemo(() => (data ? buildModel(data, refMonth) : null), [data, refMonth]);
+
+  const filteredRows = useMemo(() => {
+    if (!model) return [];
+    const q = filters.search.trim().toLowerCase();
+    return model.rows.filter(
+      (r) =>
+        (!filters.coordinator || r.coordinator === filters.coordinator) &&
+        (!q || r.name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q) || r.city.toLowerCase().includes(q)),
+    );
+  }, [model, filters]);
+
+  const coordinators = useMemo(() => [...new Set(model?.rows.map((r) => r.coordinator).filter(Boolean))].sort(), [model]);
+
+  const addLocalCall = useCallback((c: ApiCall) => {
+    setData((d) => (d ? { ...d, calls: [...d.calls, c] } : d));
+  }, []);
+
+  const value: Ctx = {
+    companyId,
+    setCompanyId,
+    data,
+    model,
+    loading,
+    error,
+    needSignIn: needSignIn && !getToken(),
+    signIn: (t) => { setToken(t); setNeedSignIn(false); setNonce((x) => ({ n: x.n + 1, fresh: false })); },
+    signOut: () => { apiSignOut(); setData(null); setNeedSignIn(true); },
+    reload: (fresh = true) => setNonce((x) => ({ n: x.n + 1, fresh })),
+    refMonth,
+    setRefMonth,
+    filters,
+    setFilters: (f) => setFiltersState((s) => ({ ...s, ...f })),
+    filteredRows,
+    coordinators,
+    addLocalCall,
+  };
+  return <DataCtx.Provider value={value}>{children}</DataCtx.Provider>;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useData() {
+  const c = useContext(DataCtx);
+  if (!c) throw new Error('useData must be used inside DataProvider');
+  return c;
+}

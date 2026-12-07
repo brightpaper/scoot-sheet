@@ -1,0 +1,228 @@
+import type { ApiCall, ApiData } from './api';
+import { mk, mkMonth, mkYear } from './format';
+import { missedFrom, uniqItems } from './followup';
+import { KIND_RANK, statusOf, type StatusKind } from './status';
+
+export interface PartyStatus {
+  label: string;
+  kind: StatusKind;
+  rank: number; // KIND_RANK — red first
+}
+
+export interface MonthQA { monthKey: number; qty: number; amount: number }
+
+export interface CallRow {
+  row: number;
+  date: Date | null;
+  monthKey: number | null;
+  party: string;
+  code: string;
+  coordinator: string;
+  remark: string;
+  outcome: string;
+  contact: string;
+  contactNo: string;
+  next: Date | null;
+}
+
+export interface ScootRow {
+  id: string;
+  code: string;
+  name: string;
+  owner: string;
+  city: string;
+  area: string;
+  mobile: string;
+  gst: string;
+  coordinator: string; // Sales Co-ordinator
+  lyItems: string[];
+  cyItems: string[];
+  missedItems: string[];
+  lyMonth: MonthQA; // last year, same month — the baseline
+  last3: MonthQA[]; // the 3 months before the reference month (old -> new)
+  avg3Qty: number;
+  nilMonths: number;
+  gapKg: number;
+  dropPct: number; // signed, like statusOf_: (avg - ly) / ly
+  status: PartyStatus;
+  callsThisMonth: number;
+  callDays: number[];
+  calls: CallRow[]; // newest first
+  lastCall: CallRow | null;
+  lastOrderDate: Date | null;
+  cyFytdQty: number;
+  cyFytdAmt: number;
+  lyFytdQty: number;
+  lyFytdAmt: number;
+}
+
+/** Indian financial year Apr–Mar: month key of its April */
+export function fyStart(monthKey: number): number {
+  const y = mkYear(monthKey);
+  return mkMonth(monthKey) >= 3 ? mk(y, 3) : mk(y - 1, 3);
+}
+
+export function fyLabel(startKey: number): string {
+  const y = mkYear(startKey);
+  return `FY ${y}-${String(y + 1).slice(2)}`;
+}
+
+export const KIND_DEFS: { kind: StatusKind; label: string }[] = [
+  { kind: 'red', label: 'Red' },
+  { kind: 'amber', label: 'Amber' },
+  { kind: 'fresh', label: 'New' },
+  { kind: 'dormant', label: 'Dormant' },
+  { kind: 'green', label: 'Green' },
+];
+
+export const parseISO = (s: string | null): Date | null => {
+  if (!s) return null;
+  const [y, m, d] = s.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+
+export function toCallRow(c: ApiCall): CallRow {
+  const date = parseISO(c.date);
+  return {
+    row: c.row, date, monthKey: date ? mk(date.getFullYear(), date.getMonth()) : null,
+    party: c.party, code: c.code, coordinator: c.coordinator, remark: c.remark, outcome: c.outcome,
+    contact: c.contact, contactNo: c.contactNo, next: parseISO(c.next),
+  };
+}
+
+export interface Model {
+  refMonth: number;
+  cyFyStart: number;
+  lyFyStart: number;
+  rows: ScootRow[];
+  byParty: Map<string, ScootRow>;
+  partyMonthly: Map<string, Map<number, MonthQA>>;
+  billAgents: Map<string, Record<string, Record<string, number>>>; // party -> sm
+  calls: CallRow[];
+  minMonth: number;
+  maxMonth: number;
+}
+
+const nameKey = (s: string) => String(s ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
+
+export function buildModel(data: ApiData, refMonth: number): Model {
+  const cyFy = fyStart(refMonth);
+  const lyFy = cyFy - 12;
+  const elapsed = refMonth - cyFy; // months of this FY up to and including refMonth
+
+  const calls = data.calls.map(toCallRow);
+  const callsByKey = new Map<string, CallRow[]>();
+  for (const c of calls) {
+    for (const k of [c.code, nameKey(c.party)]) {
+      if (!k) continue;
+      if (!callsByKey.has(k)) callsByKey.set(k, []);
+      callsByKey.get(k)!.push(c);
+    }
+  }
+
+  const partyMonthly = new Map<string, Map<number, MonthQA>>();
+  const billAgents = new Map<string, Record<string, Record<string, number>>>();
+  const rows: ScootRow[] = [];
+
+  for (const p of data.parties) {
+    const pm = new Map<number, MonthQA>();
+    for (const [k, v] of Object.entries(p.m)) pm.set(+k, { monthKey: +k, qty: v[0], amount: v[1] });
+    partyMonthly.set(p.code, pm);
+    billAgents.set(p.code, p.sm);
+    const get = (k: number): MonthQA => pm.get(k) ?? { monthKey: k, qty: 0, amount: 0 };
+
+    const lyMonth = get(refMonth - 12);
+    const last3 = [get(refMonth - 3), get(refMonth - 2), get(refMonth - 1)];
+    const q = last3.map((m) => m.qty) as [number, number, number];
+    const st = statusOf(lyMonth.qty, q);
+    const drop = lyMonth.qty > 0 ? Math.round(((st.avg - lyMonth.qty) / lyMonth.qty) * 100) : st.avg > 0 ? 100 : 0;
+
+    let cyQ = 0, cyA = 0, lyQ = 0, lyA = 0;
+    for (let i = 0; i <= elapsed; i++) {
+      const c = get(cyFy + i), l = get(lyFy + i);
+      cyQ += c.qty; cyA += c.amount; lyQ += l.qty; lyA += l.amount;
+    }
+
+    const lyItems: string[] = [];
+    const cyItems: string[] = [];
+    for (const [grade, months] of Object.entries(p.g)) {
+      if (months.some((k) => k >= lyFy && k < cyFy)) lyItems.push(grade);
+      if (months.some((k) => k >= cyFy && k < cyFy + 12)) cyItems.push(grade);
+    }
+    const lastList = uniqItems(lyItems.sort());
+    const curList = uniqItems(cyItems.sort());
+
+    const seen = new Set<CallRow>();
+    const pc: CallRow[] = [];
+    for (const k of [p.code, nameKey(p.name)]) for (const c of callsByKey.get(k) ?? []) if (!seen.has(c)) { seen.add(c); pc.push(c); }
+    pc.sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0) || b.row - a.row);
+    const monthCalls = pc.filter((c) => c.monthKey === refMonth);
+
+    rows.push({
+      id: p.code,
+      code: p.code,
+      name: p.name,
+      owner: p.owner,
+      city: p.city,
+      area: p.area,
+      mobile: p.mobile,
+      gst: p.gst,
+      coordinator: p.coordinator,
+      lyItems: lastList,
+      cyItems: curList,
+      missedItems: missedFrom(lastList, curList),
+      lyMonth,
+      last3,
+      avg3Qty: st.avg,
+      nilMonths: q.filter((x) => x === 0).length,
+      gapKg: st.gap,
+      dropPct: drop,
+      status: { label: st.label, kind: st.kind, rank: KIND_RANK[st.kind] },
+      callsThisMonth: monthCalls.length,
+      callDays: [...new Set(monthCalls.map((c) => c.date!.getDate()))].sort((a, b) => a - b),
+      calls: pc,
+      lastCall: pc[0] ?? null,
+      lastOrderDate: parseISO(p.lastOrder),
+      cyFytdQty: cyQ,
+      cyFytdAmt: cyA,
+      lyFytdQty: lyQ,
+      lyFytdAmt: lyA,
+    });
+  }
+
+  // listData_() order: red -> amber -> fresh -> dormant -> green, biggest gap first
+  rows.sort((a, b) => a.status.rank - b.status.rank || b.gapKg - a.gapKg || a.name.localeCompare(b.name));
+
+  return {
+    refMonth,
+    cyFyStart: cyFy,
+    lyFyStart: lyFy,
+    rows,
+    byParty: new Map(rows.map((r) => [r.code, r])),
+    partyMonthly,
+    billAgents,
+    calls,
+    minMonth: data.minMonth ?? refMonth,
+    maxMonth: data.maxMonth ?? refMonth,
+  };
+}
+
+/** Totals of the given parties for the 12 months of a FY (Apr..Mar) */
+export function monthlyTotals(model: Model, codes: Iterable<string>, fyStartKey: number) {
+  const qty = new Array(12).fill(0);
+  const amt = new Array(12).fill(0);
+  for (const code of codes) {
+    const pm = model.partyMonthly.get(code);
+    if (!pm) continue;
+    for (let i = 0; i < 12; i++) {
+      const m = pm.get(fyStartKey + i);
+      if (m) { qty[i] += m.qty; amt[i] += m.amount; }
+    }
+  }
+  return { qty, amt };
+}
+
+export function growthPct(cur: number, prev: number): number | null {
+  if (!prev) return null;
+  return ((cur - prev) / prev) * 100;
+}

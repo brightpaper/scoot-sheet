@@ -1,0 +1,10 @@
+# Never upload secrets, local data or reference copies
+.env
+.env.*
+!.env.example
+service-account*.json
+apps-script
+dist
+node_modules
+.vscode
+*.log
