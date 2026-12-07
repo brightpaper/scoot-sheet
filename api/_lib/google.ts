@@ -18,11 +18,13 @@ const SCOPES = ['https://www.googleapis.com/auth/spreadsheets'];
 let clientP: Promise<AuthClient> | null = null;
 
 function makeClient(): Promise<AuthClient> {
-  const projectNumber = process.env.GCP_PROJECT_NUMBER;
-  const saEmail = process.env.GCP_SERVICE_ACCOUNT_EMAIL;
+  // trim: values pasted or piped into Vercel can carry a stray newline
+  const env = (k: string) => (process.env[k] || '').trim();
+  const projectNumber = env('GCP_PROJECT_NUMBER');
+  const saEmail = env('GCP_SERVICE_ACCOUNT_EMAIL');
   if (projectNumber && saEmail) {
-    const pool = process.env.GCP_WIF_POOL || 'vercel';
-    const provider = process.env.GCP_WIF_PROVIDER || 'vercel';
+    const pool = env('GCP_WIF_POOL') || 'vercel';
+    const provider = env('GCP_WIF_PROVIDER') || 'vercel';
     return Promise.resolve(
       new IdentityPoolClient({
         audience: `//iam.googleapis.com/projects/${projectNumber}/locations/global/workloadIdentityPools/${pool}/providers/${provider}`,
