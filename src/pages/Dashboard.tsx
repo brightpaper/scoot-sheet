@@ -107,22 +107,22 @@ export default function Dashboard() {
 
       <Grid container spacing={2}>
         <Grid size={{ xs: 6, md: 4, xl: 2 }}>
-          <KpiTile icon={<CurrencyRupee />} label="Sales FYTD" value={fmtINRShort(d.cyAmt)} delta={growthPct(d.cyAmt, d.lyAmt)} deltaLabel={`LY ${fmtINRShort(d.lyAmt)}`} />
+          <KpiTile color="primary" icon={<CurrencyRupee />} label="Sales FYTD" value={fmtINRShort(d.cyAmt)} delta={growthPct(d.cyAmt, d.lyAmt)} deltaLabel={`LY ${fmtINRShort(d.lyAmt)}`} />
         </Grid>
         <Grid size={{ xs: 6, md: 4, xl: 2 }}>
-          <KpiTile icon={<ScaleOutlined />} label="Qty FYTD" value={fmtMT(d.cyQty)} delta={growthPct(d.cyQty, d.lyQty)} deltaLabel={`LY ${fmtMT(d.lyQty)}`} />
+          <KpiTile color="secondary" icon={<ScaleOutlined />} label="Qty FYTD" value={fmtMT(d.cyQty)} delta={growthPct(d.cyQty, d.lyQty)} deltaLabel={`LY ${fmtMT(d.lyQty)}`} />
         </Grid>
         <Grid size={{ xs: 6, md: 4, xl: 2 }}>
-          <KpiTile icon={<StorefrontOutlined />} label="Active parties" value={`${d.activeLast3} / ${filteredRows.length}`} sub="ordered in last 3 months" />
+          <KpiTile color="success" icon={<StorefrontOutlined />} label="Active parties" value={`${d.activeLast3} / ${filteredRows.length}`} sub="ordered in last 3 months" />
         </Grid>
         <Grid size={{ xs: 6, md: 4, xl: 2 }}>
-          <KpiTile icon={<WarningAmberRounded />} label="No order / down" value={String(d.atRisk.length)} sub="need a call first" />
+          <KpiTile color="error" icon={<WarningAmberRounded />} label="No order / down" value={String(d.atRisk.length)} sub="need a call first" />
         </Grid>
         <Grid size={{ xs: 6, md: 4, xl: 2 }}>
-          <KpiTile icon={<TrendingDown />} label="Monthly gap" value={fmtMT(d.gap)} sub={`vs ${mkLabel(refMonth - 12)}`} />
+          <KpiTile color="warning" icon={<TrendingDown />} label="Monthly gap" value={fmtMT(d.gap)} sub={`vs ${mkLabel(refMonth - 12)}`} />
         </Grid>
         <Grid size={{ xs: 6, md: 4, xl: 2 }}>
-          <KpiTile icon={<PhoneInTalkOutlined />} label={`Calls · ${mkLabel(refMonth)}`} value={String(d.calls)} sub={`${d.calledParties} parties called`} />
+          <KpiTile color="info" icon={<PhoneInTalkOutlined />} label={`Calls · ${mkLabel(refMonth)}`} value={String(d.calls)} sub={`${d.calledParties} parties called`} />
         </Grid>
 
         <Grid size={{ xs: 12, lg: 8 }}>

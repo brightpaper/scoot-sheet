@@ -194,10 +194,10 @@ export default function PartyDetail() {
         </Grid>
         <Grid size={{ xs: 12, md: 8 }}>
           <Grid container spacing={2}>
-            <Grid size={{ xs: 6, xl: 3 }}><KpiTile label={`${mkLabel(refMonth - 12)} qty`} value={fmtKg(row.lyMonth.qty)} sub={fmtINRShort(row.lyMonth.amount)} /></Grid>
-            <Grid size={{ xs: 6, xl: 3 }}><KpiTile label="Avg last 3 months" value={fmtKg(row.avg3Qty)} sub={`${row.nilMonths} nil month${row.nilMonths === 1 ? '' : 's'}`} /></Grid>
-            <Grid size={{ xs: 6, xl: 3 }}><KpiTile label="Monthly gap" value={fmtKg(row.gapKg)} sub={row.dropPct ? `${row.dropPct > 0 ? '+' : ''}${row.dropPct}% vs LY` : undefined} /></Grid>
-            <Grid size={{ xs: 6, xl: 3 }}><KpiTile label="Qty FYTD" value={fmtMT(row.cyFytdQty)} delta={growthPct(row.cyFytdQty, row.lyFytdQty)} deltaLabel={`LY ${fmtMT(row.lyFytdQty)}`} /></Grid>
+            <Grid size={{ xs: 6, xl: 3 }}><KpiTile color="primary" label={`${mkLabel(refMonth - 12)} qty`} value={fmtKg(row.lyMonth.qty)} sub={fmtINRShort(row.lyMonth.amount)} /></Grid>
+            <Grid size={{ xs: 6, xl: 3 }}><KpiTile color="info" label="Avg last 3 months" value={fmtKg(row.avg3Qty)} sub={`${row.nilMonths} nil month${row.nilMonths === 1 ? '' : 's'}`} /></Grid>
+            <Grid size={{ xs: 6, xl: 3 }}><KpiTile color={row.gapKg > 0 ? 'error' : 'success'} label="Monthly gap" value={fmtKg(row.gapKg)} sub={row.dropPct ? `${row.dropPct > 0 ? '+' : ''}${row.dropPct}% vs LY` : undefined} /></Grid>
+            <Grid size={{ xs: 6, xl: 3 }}><KpiTile color={row.cyFytdQty >= row.lyFytdQty ? 'success' : 'warning'} label="Qty FYTD" value={fmtMT(row.cyFytdQty)} delta={growthPct(row.cyFytdQty, row.lyFytdQty)} deltaLabel={`LY ${fmtMT(row.lyFytdQty)}`} /></Grid>
             <Grid size={12}>
               <ChartCard title="Monthly quantity (KG)" subtitle={`${fyLabel(model.cyFyStart)} vs ${fyLabel(model.lyFyStart)}`} height={220}>
                 <BarChart
