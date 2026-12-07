@@ -11,6 +11,7 @@ import IconButton from '@mui/material/IconButton';
 import Link from '@mui/material/Link';
 import Snackbar from '@mui/material/Snackbar';
 import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
@@ -88,6 +89,13 @@ export default function PartyDetail() {
   const [billErr, setBillErr] = useState<string | null>(null);
   const row = model?.byParty.get(code);
 
+  // WhatsApp number, like Code.gs: the Code sheet mobile, else the newest number in this
+  // party's call log, else whatever is typed here.
+  const autoNo = row ? (cleanMobile(row.mobile) || cleanMobile(row.calls.find((c) => cleanMobile(c.contactNo))?.contactNo || '')).replace(/^91(?=\d{10}$)/, '') : '';
+  const fromSheet = !!row && !!cleanMobile(row.mobile);
+  const [waNo, setWaNo] = useState(autoNo);
+  useEffect(() => setWaNo(autoNo), [autoNo]);
+
   useEffect(() => {
     let alive = true;
     setBills(null);
@@ -141,7 +149,7 @@ export default function PartyDetail() {
   const cy = monthlyTotals(model, [code], model.cyFyStart);
   const ly = monthlyTotals(model, [code], model.lyFyStart);
   const elapsed = refMonth - model.cyFyStart + 1;
-  const wa = cleanMobile(row.mobile);
+  const wa = cleanMobile(waNo);
   const shown = row.calls.slice(0, data.historyMax || 8);
   const older = row.calls.length - shown.length;
 
@@ -256,7 +264,17 @@ export default function PartyDetail() {
                   </Box>
                 </Box>
               ))}
-              {!wa && <Typography variant="caption" color="text.secondary">No valid mobile number on the Code sheet — copy the message and send it by hand.</Typography>}
+              <TextField
+                label="WhatsApp number" size="small" fullWidth value={waNo}
+                onChange={(e) => setWaNo(e.target.value)}
+                error={!!waNo && !wa}
+                helperText={
+                  !waNo ? 'No number found. Type a 10-digit number and the WhatsApp button turns on.'
+                    : !wa ? 'Must be 10 digits'
+                    : waNo === autoNo ? (fromSheet ? 'From the Code sheet' : 'From the last call log') : 'Just typed in'
+                }
+                slotProps={{ htmlInput: { inputMode: 'tel' } }}
+              />
             </CardContent>
           </Card>
         </Grid>
