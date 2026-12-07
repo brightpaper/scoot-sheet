@@ -35,6 +35,9 @@ function makeClient(): Promise<AuthClient> {
     );
   }
   const json = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
+  if (!json && process.env.VERCEL) {
+    return Promise.reject(new Error('Google Sheets access is not set up yet: set GCP_PROJECT_NUMBER and GCP_SERVICE_ACCOUNT_EMAIL in Vercel.'));
+  }
   const auth = json
     ? new GoogleAuth({ credentials: JSON.parse(json), scopes: SCOPES })
     : new GoogleAuth({ keyFile: process.env.GOOGLE_APPLICATION_CREDENTIALS || 'service-account.json', scopes: SCOPES });
