@@ -11,7 +11,9 @@
  *   netamt -> Net Amt        sales_exe -> Sales Man Name
  *   Grade is made from Item Name ("DB 63.5*96*230 X" -> "DB 230 GSM X").
  *
- * Add this as a NEW file next to Code.gs. Code.gs is not changed.
+ * Put it EITHER as a new file next to Code.gs in the Scoot Sheet's Apps Script,
+ * OR in a separate project (script.new) — it opens the Scoot Sheet by TARGET_ID.
+ * Code.gs is not changed.
  *
  * Setup (once):
  *   1. Apps Script editor -> Services (+) -> "Google Sheets API" -> Add.
@@ -34,6 +36,9 @@ const SALE_SYNC = {
     { name: '25-26', sourceGid: 1261086599, targetGid: 0 },         // -> LAST YEAR SALE
     { name: '26-27', sourceGid: 245085840, targetGid: 831607698 },  // -> CURRENT YEAR SALE
   ],
+  // Scoot Sheet to fill. Used when this script is a separate project (script.new) instead of
+  // a file inside the Scoot Sheet's own Apps Script. Inside the Scoot Sheet it is the same file anyway.
+  TARGET_ID: '1qHccZTrgJBvBW86v0CWgXXrpJVj1P4w8vvCofS95U0U', // BP Scoot Sheet
   EVERY_MINUTES: 30,
   DATE_FORMAT: 'dd/MM/yyyy',
 };
@@ -60,7 +65,7 @@ function saleSyncNow() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) { console.log('Another sync is running. Skipped.'); return; }
   try {
-    const dst = SpreadsheetApp.getActiveSpreadsheet();
+    const dst = saleSyncTarget_();
     const report = [];
     SALE_SYNC.PAIRS.forEach(function (p) {
       try {
@@ -94,7 +99,7 @@ function saleSyncCheck() {
     try { console.log('OK   ' + name + ': ' + fn()); return true; }
     catch (e) { console.log('FAIL ' + name + ': ' + (e && e.message ? e.message : e)); return false; }
   };
-  step('1. this Scoot Sheet', function () { return SpreadsheetApp.getActiveSpreadsheet().getName(); });
+  step('1. Scoot Sheet', function () { return saleSyncTarget_().getName(); });
   step('2. who is running', function () { return Session.getActiveUser().getEmail() || '(hidden)'; });
   const api = step('3. Google Sheets API service added', function () {
     if (typeof Sheets === 'undefined') throw new Error('not added: Services (+) -> Google Sheets API -> Add');
@@ -266,6 +271,12 @@ function saleSyncSource_(id, gid) {
 }
 
 /* ---------- helpers ---------- */
+
+// The Scoot Sheet: by ID (works from a separate project too), else the sheet this script is in.
+function saleSyncTarget_() {
+  if (SALE_SYNC.TARGET_ID) return SpreadsheetApp.openById(SALE_SYNC.TARGET_ID);
+  return SpreadsheetApp.getActiveSpreadsheet();
+}
 
 function saleSyncFindHeader_(rows) {
   const has = function (n, key) {
