@@ -81,16 +81,25 @@ function saleSyncNow() {
   }
 }
 
+/** Menu item: runs the sync and shows the result in a box. */
+function saleSyncFromMenu() {
+  SpreadsheetApp.getActiveSpreadsheet().toast('Sale sync running… (can take a minute)', 'Sale sync', 60);
+  const msg = saleSyncNow() || 'Another sync is already running. Try again in a minute.';
+  SpreadsheetApp.getUi().alert('Sale sync', msg, SpreadsheetApp.getUi().ButtonSet.OK);
+}
+
 function saleSyncInstallTrigger() {
   saleSyncRemoveTrigger();
   ScriptApp.newTrigger('saleSyncNow').timeBased().everyMinutes(SALE_SYNC.EVERY_MINUTES).create();
   console.log('Auto sync on: every ' + SALE_SYNC.EVERY_MINUTES + ' minutes.');
+  try { SpreadsheetApp.getActiveSpreadsheet().toast('Auto sale sync is ON — every ' + SALE_SYNC.EVERY_MINUTES + ' minutes.', 'Sale sync', 8); } catch (e) {}
 }
 
 function saleSyncRemoveTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'saleSyncNow') ScriptApp.deleteTrigger(t);
   });
+  console.log('Auto sync off.');
 }
 
 /** Step-by-step check: which step fails (access, Sheets API, tab, reading). Run it and send the log. */

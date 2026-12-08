@@ -5773,6 +5773,10 @@ function onOpen() {
     .addItem("⚙ Setup live status", "setupStatus")
     .addItem("➕ Add new parties", "addNewParties")
     .addItem("🔢 Fix number formats", "fixNumberFormats")
+    .addSeparator()
+    .addItem("🔄 Sale sync now (HNS → sale tabs)", "saleSyncFromMenu")
+    .addItem("⏱ Auto sale sync ON (every 30 min)", "saleSyncInstallTrigger")
+    .addItem("⏹ Auto sale sync OFF", "saleSyncRemoveTrigger")
     .addToUi();
 }
 
