@@ -38,13 +38,21 @@ export default function ScootSheet() {
   const [toast, setToast] = useState<string | null>(null);
   const [shown, setShown] = useState(PAGE);
   const group = (params.get('status') || '') as StatusGroup | '';
+  // ?kind=red comes from the Dashboard "No order / down" tile: only the red statuses
+  const kind = params.get('kind') === 'red' ? 'red' : '';
 
-  const rows = useMemo(() => (group ? filteredRows.filter((r) => r.status.group === group) : filteredRows), [filteredRows, group]);
+  const base = useMemo(() => (kind ? filteredRows.filter((r) => r.status.kind === kind) : filteredRows), [filteredRows, kind]);
+  const rows = useMemo(() => (group ? base.filter((r) => r.status.group === group) : base), [base, group]);
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
-    for (const r of filteredRows) c[r.status.group] = (c[r.status.group] ?? 0) + 1;
+    for (const r of base) c[r.status.group] = (c[r.status.group] ?? 0) + 1;
     return c;
-  }, [filteredRows]);
+  }, [base]);
+  const clearKind = () => {
+    params.delete('kind');
+    setParams(params, { replace: true });
+    setShown(PAGE);
+  };
 
   const setGroup = (g: StatusGroup | '') => {
     if (g) params.set('status', g);
@@ -141,7 +149,10 @@ export default function ScootSheet() {
         subtitle={<>{mkLabel(refMonth - 12)} last year vs {mkLabel(refMonth - 3)} – {mkLabel(refMonth - 1)} · {rows.length} parties</>}
       />
       <DataWarning />
-      <StatusCards counts={counts} total={filteredRows.length} value={group} onChange={setGroup} />
+      {kind && (
+        <Chip color="error" label="Showing: No order / down only" onDelete={clearKind} sx={{ mb: 1.5 }} />
+      )}
+      <StatusCards counts={counts} total={base.length} value={group} onChange={setGroup} />
       <FilterBar />
 
       {phone ? (

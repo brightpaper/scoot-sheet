@@ -116,7 +116,7 @@ export default function Dashboard() {
           <KpiTile color="success" icon={<StorefrontOutlined />} label="Active parties" value={`${d.activeLast3} / ${filteredRows.length}`} sub="ordered in last 3 months" />
         </Grid>
         <Grid size={{ xs: 6, md: 4, xl: 2 }}>
-          <KpiTile color="error" icon={<WarningAmberRounded />} label="No order / down" value={String(d.atRisk.length)} sub="need a call first" />
+          <KpiTile color="error" icon={<WarningAmberRounded />} label="No order / down" value={String(d.atRisk.length)} sub="need a call first · click to see" onClick={() => navigate('/scoot?kind=red')} hint="Open the no order / down parties in the Scoot Sheet" />
         </Grid>
         <Grid size={{ xs: 6, md: 4, xl: 2 }}>
           <KpiTile color="warning" icon={<TrendingDown />} label="Monthly gap" value={fmtMT(d.gap)} sub={`vs ${mkLabel(refMonth - 12)}`} />
