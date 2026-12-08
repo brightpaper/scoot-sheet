@@ -42,7 +42,7 @@ export default handler(async (req) => {
   const party = s.parties.find((p) => p.code === code)!;
 
   const salesman = u.owner ? str(b.salesman).toUpperCase() : u.name;
-  if (!salesman) throw new HttpError(400, 'Please select the sales co-ordinator first.');
+  if (!salesman) throw new HttpError(400, 'Please select the marketing executive first.');
   const outcome = str(b.outcome);
   if (!outcome) throw new HttpError(400, 'Please select the call outcome.');
 

@@ -12,7 +12,7 @@ export default function FilterBar({ children, showSearch = true }: { children?: 
     <Stack direction="row" useFlexGap spacing={1.5} sx={{ flexWrap: 'wrap', mb: 2, alignItems: 'center' }}>
       {coordinators.length > 1 && (
         <TextField
-          select size="small" label="Sales Co-ordinator" value={filters.coordinator}
+          select size="small" label="Marketing Executive" value={filters.coordinator}
           onChange={(e) => setFilters({ coordinator: e.target.value })} sx={{ minWidth: 180 }}
           slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
         >

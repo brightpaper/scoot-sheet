@@ -24,7 +24,7 @@ const callCols: GridColDef<CallRow & { id: number }>[] = [
   { field: 'date', headerName: 'Date', width: 105, type: 'date', valueFormatter: (v: Date | null) => fmtDate(v) },
   { field: 'party', headerName: 'Party', width: 230 },
   { field: 'code', headerName: 'Code', width: 90 },
-  { field: 'coordinator', headerName: 'Sales Co-ordinator', width: 140 },
+  { field: 'coordinator', headerName: 'Marketing Executive', width: 140 },
   { field: 'outcome', headerName: 'Outcome', width: 170 },
   { field: 'remark', headerName: 'Remark', flex: 1, minWidth: 180 },
   { field: 'contact', headerName: 'Contact Person', width: 140 },

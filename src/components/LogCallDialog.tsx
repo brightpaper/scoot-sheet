@@ -17,7 +17,7 @@ import { postCall } from '../lib/api';
 /**
  * Call form — same fields and rules as the Apps Script dialog (submitCallLog):
  * outcome required, 10-digit contact number, optional next-call date.
- * A sales co-ordinator always logs under their own name; the server enforces it.
+ * A marketing executive always logs under their own name; the server enforces it.
  */
 export default function LogCallDialog({ party, open, onClose, onSaved }: { party: ScootRow | null; open: boolean; onClose: () => void; onSaved?: (msg: string) => void }) {
   const { data, companyId, addLocalCall } = useData();
@@ -78,13 +78,13 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
           {owner ? (
-            <TextField select label="Sales Co-ordinator" value={salesman} onChange={(e) => setSalesman(e.target.value)} required>
+            <TextField select label="Marketing Executive" value={salesman} onChange={(e) => setSalesman(e.target.value)} required>
               {data.salesmen.map((c) => (
                 <MenuItem key={c} value={c}>{c}</MenuItem>
               ))}
             </TextField>
           ) : (
-            <TextField label="Sales Co-ordinator" value={data.user.name} disabled helperText="Calls are always logged under your own name." />
+            <TextField label="Marketing Executive" value={data.user.name} disabled helperText="Calls are always logged under your own name." />
           )}
           <TextField select label="Outcome" value={outcome} onChange={(e) => setOutcome(e.target.value)} required>
             {data.outcomes.map((o) => (

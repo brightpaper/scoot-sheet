@@ -83,7 +83,7 @@ export default function ScootSheet() {
         valueGetter: (_v, r) => r.status.rank * 1e9 - r.gapKg,
         renderCell: (p) => <StatusChip status={p.row.status} />,
       },
-      { field: 'coordinator', headerName: 'Sales Co-ordinator', width: 150 },
+      { field: 'coordinator', headerName: 'Marketing Executive', width: 150 },
       { field: 'lyQty', headerName: `${mkLabel(refMonth - 12)} Qty`, type: 'number', width: 120, valueGetter: (_v, r) => r.lyMonth.qty, valueFormatter: kg },
       { field: 'lyAmt', headerName: `${mkLabel(refMonth - 12)} Amt`, type: 'number', width: 125, valueGetter: (_v, r) => r.lyMonth.amount, valueFormatter: inr },
       ...m.flatMap((k, i): GridColDef<ScootRow>[] => [

@@ -97,11 +97,11 @@ const SALE_COLS = {
 };
 const CODE_COLS = {
   code: ['Code', 'Party Code'], name: ['Party', 'Party Name'], owner: ['Owner Name', 'Owner'],
-  coordinator: ['SalesP', 'Sales Person', 'Sales Co-ordinator', 'Sales Coordinator'],
+  coordinator: ['SalesP', 'Sales Person', 'Sales Co-ordinator', 'Sales Coordinator', 'Marketing Executive'],
   city: ['City'], area: ['Area'], state: ['State'], gst: ['GST No', 'GST'], mobile: ['Mobile', 'Mobile No'],
 };
 export const CALL_COLS = {
-  date: ['Date'], party: ['Party Name'], code: ['Party Code'], salesman: ['Sales Co-ordinator', 'Sales Coordinator', 'Salesman'],
+  date: ['Date'], party: ['Party Name'], code: ['Party Code'], salesman: ['Sales Co-ordinator', 'Sales Coordinator', 'Marketing Executive', 'Salesman'],
   remark: ['Remark'], outcome: ['Outcome'], contact: ['Contact Person'], contactNo: ['Contact Number', 'Contact No'],
   next: ['Next Call Date', 'Next call on'],
 };

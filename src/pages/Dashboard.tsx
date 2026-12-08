@@ -210,7 +210,7 @@ export default function Dashboard() {
                       <TableCell align="right">Gap</TableCell>
                       <TableCell>Missed items</TableCell>
                       <TableCell>Last call</TableCell>
-                      <TableCell>Sales Co-ordinator</TableCell>
+                      <TableCell>Marketing Executive</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>

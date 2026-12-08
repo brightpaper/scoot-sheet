@@ -184,7 +184,7 @@ export default function PartyDetail() {
                 <Grid size={6}><Info label="Owner" value={row.owner} /></Grid>
                 <Grid size={6}><Info label="Mobile" value={row.mobile && <Link href={`tel:${row.mobile}`}>{row.mobile}</Link>} /></Grid>
                 <Grid size={6}><Info label="City" value={row.city} /></Grid>
-                <Grid size={6}><Info label="Sales Co-ordinator" value={row.coordinator} /></Grid>
+                <Grid size={6}><Info label="Marketing Executive" value={row.coordinator} /></Grid>
                 <Grid size={6}><Info label="Last order" value={fmtDate(row.lastOrderDate)} /></Grid>
                 <Grid size={6}><Info label="Area" value={row.area} /></Grid>
                 <Grid size={12}><Info label="GST No" value={row.gst} /></Grid>
