@@ -88,6 +88,34 @@ function saleSyncRemoveTrigger() {
   });
 }
 
+/** Step-by-step check: which step fails (access, Sheets API, tab, reading). Run it and send the log. */
+function saleSyncCheck() {
+  const step = function (name, fn) {
+    try { console.log('OK   ' + name + ': ' + fn()); return true; }
+    catch (e) { console.log('FAIL ' + name + ': ' + (e && e.message ? e.message : e)); return false; }
+  };
+  step('1. this Scoot Sheet', function () { return SpreadsheetApp.getActiveSpreadsheet().getName(); });
+  step('2. who is running', function () { return Session.getActiveUser().getEmail() || '(hidden)'; });
+  const api = step('3. Google Sheets API service added', function () {
+    if (typeof Sheets === 'undefined') throw new Error('not added: Services (+) -> Google Sheets API -> Add');
+    return 'yes';
+  });
+  if (api) {
+    step('4. open HNS file (Sheets API)', function () {
+      const m = Sheets.Spreadsheets.get(SALE_SYNC.SOURCE_ID, { fields: 'properties.title,sheets.properties(sheetId,title,gridProperties)' });
+      return '"' + m.properties.title + '" tabs: ' + m.sheets.map(function (s) {
+        return s.properties.title + ' (gid ' + s.properties.sheetId + ', ' + s.properties.gridProperties.rowCount + ' rows x ' + s.properties.gridProperties.columnCount + ' cols)';
+      }).join(', ');
+    });
+    SALE_SYNC.PAIRS.forEach(function (p) {
+      step('5. read header of ' + p.name, function () {
+        const src = saleSyncSource_(SALE_SYNC.SOURCE_ID, p.sourceGid);
+        return '"' + src.name + '": ' + src.top(1)[0].filter(String).join(' | ');
+      });
+    });
+  }
+}
+
 /** Logs the top 5 rows of each HNS tab (to check column names). */
 function saleSyncShowHeaders() {
   SALE_SYNC.PAIRS.forEach(function (p) {
