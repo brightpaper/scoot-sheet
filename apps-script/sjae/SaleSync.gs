@@ -91,11 +91,14 @@ function saleSyncPair_(src, dst, p) {
   if (!sSh) throw new Error('HNS tab gid ' + p.sourceGid + ' not found');
   if (!tSh) throw new Error('Scoot Sheet tab gid ' + p.targetGid + ' not found');
 
-  // ---- read HNS ----
-  const sVals = sSh.getDataRange().getValues();
-  const sHdrRow = saleSyncFindHeader_(sVals);
+  // ---- read HNS: top 20 rows for the header, then only the columns we need (big sheets) ----
+  const sLastRow = sSh.getLastRow();
+  const sLastCol = sSh.getLastColumn();
+  if (sLastRow < 2 || sLastCol < 1) throw new Error('HNS ' + sSh.getName() + ' is empty');
+  const sTop = sSh.getRange(1, 1, Math.min(20, sLastRow), sLastCol).getValues();
+  const sHdrRow = saleSyncFindHeader_(sTop);
   if (sHdrRow < 0) throw new Error('header row with Date / Party Code / QTY not found in HNS ' + sSh.getName() + '. Run saleSyncShowHeaders and send the log');
-  const sNorm = sVals[sHdrRow].map(saleSyncNorm_);
+  const sNorm = sTop[sHdrRow].map(saleSyncNorm_);
   const sCol = {};
   Object.keys(SALE_SYNC_ALIASES).forEach(function (k) {
     sCol[k] = -1;
@@ -130,10 +133,22 @@ function saleSyncPair_(src, dst, p) {
   if (missing.length) throw new Error('HNS ' + sSh.getName() + ' has no column for: ' + missing.join(', ') +
     '. Add its HNS header name to SALE_SYNC_ALIASES. Scoot Sheet left as it was');
 
+  // read just the needed HNS columns, each as one block
+  const firstData = sHdrRow + 2; // 1-based row after the header
+  const nData = sLastRow - firstData + 1;
+  if (nData < 1) throw new Error('HNS ' + sSh.getName() + ' has no sale rows — Scoot Sheet left as it was');
+  const colData = {}; // HNS column index -> values
+  Object.keys(sCol).forEach(function (k) {
+    const ci = sCol[k];
+    if (ci >= 0 && !colData[ci]) colData[ci] = sSh.getRange(firstData, ci + 1, nData, 1).getValues();
+  });
+  const cell = function (row, ci) { return colData[ci][row][0]; };
+
   // ---- build rows (skip blank / total rows: need a date and a party code) ----
   const out = [];
-  for (let i = sHdrRow + 1; i < sVals.length; i++) {
-    const r = sVals[i];
+  for (let i = 0; i < nData; i++) {
+    const r = { };
+    Object.keys(colData).forEach(function (ci) { r[ci] = cell(i, ci); });
     const date = r[sCol['Date']];
     const code = String(r[sCol['Party Code']] || '').trim();
     if (!date || !code) continue;
