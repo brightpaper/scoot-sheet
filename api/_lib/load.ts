@@ -93,7 +93,8 @@ export function headerIndex(header: unknown[], aliases: Record<string, string[]>
 
 const SALE_COLS = {
   date: ['Date'], bill: ['Bill'], code: ['Party Code'], party: ['Party Name'], item: ['Item Name'],
-  reel: ['Reel size'], gsm: ['GSM'], qty: ['QTY'], amt: ['Net Amt'], salesman: ['Sales Man Name'], grade: ['Grade'],
+  reel: ['Reel size'], gsm: ['GSM'], qty: ['QTY'], amt: ['Net Amt'], grade: ['Grade'],
+  salesman: ['Sales Man Name', 'Sales Person', 'SalesP', 'Salesman', 'Sales Man', 'Sales Executive', 'Sales Exe', 'Marketing Executive'],
 };
 const CODE_COLS = {
   code: ['Code', 'Party Code'], name: ['Party', 'Party Name'], owner: ['Owner Name', 'Owner'],

@@ -59,6 +59,11 @@ const SALE_SYNC_ALIASES = {
 };
 const SALE_SYNC_REQUIRED = ['Date', 'Party Code', 'QTY'];
 
+// Scoot Sheet headers that all mean "sales person". Whichever exists is filled from HNS sales_exe,
+// even if it holds a formula today (e.g. a lookup from the Code sheet) — the owner wants sales_exe there.
+const SALE_SYNC_SALESMAN_HEADERS = ['Sales Man Name', 'Sales Person', 'SalesP', 'Salesman', 'Sales Man',
+  'Sales Executive', 'Sales Exe', 'Marketing Executive'];
+
 /* ------------------------------------------------------------------ */
 
 function saleSyncNow() {
@@ -173,9 +178,19 @@ function saleSyncPair_(dst, p) {
   const isFormulaCol = function (c) { return tFormulas.some(function (r) { return !!r[c]; }); };
   const plan = [];
   const missing = [];
+  const salesmanNames = SALE_SYNC_SALESMAN_HEADERS.map(saleSyncNorm_);
+  const replacedFormulas = [];
   tHdr.forEach(function (h, c) {
-    const key = Object.keys(SALE_SYNC_ALIASES).filter(function (k) { return saleSyncNorm_(k) === saleSyncNorm_(h); })[0];
-    if (!key || isFormulaCol(c)) return;
+    const hn = saleSyncNorm_(h);
+    if (!hn) return;
+    const isSalesman = salesmanNames.indexOf(hn) >= 0;
+    const key = isSalesman ? 'Sales Man Name'
+      : Object.keys(SALE_SYNC_ALIASES).filter(function (k) { return saleSyncNorm_(k) === hn; })[0];
+    if (!key) return;
+    if (isFormulaCol(c)) {
+      if (!isSalesman) return; // other formula columns: leave alone
+      replacedFormulas.push({ col: c, header: String(h), headerIsFormula: !!tFormulas[0][c] });
+    }
     if (sCol[key] < 0 && key !== 'Grade') missing.push(key);
     plan.push({ col: c, key: key });
   });
@@ -210,6 +225,12 @@ function saleSyncPair_(dst, p) {
   if (!out.length) throw new Error('HNS "' + src.name + '" has no rows with a date and party code. Scoot Sheet left as it was');
 
   // ---- write ----
+  // sales-person columns that held a formula: remove the formula first (header stays as plain text)
+  replacedFormulas.forEach(function (rf) {
+    const n = Math.max(tSh.getLastRow(), 1);
+    if (rf.headerIsFormula) tSh.getRange(1, rf.col + 1).setValue(rf.header);
+    if (n > 1) tSh.getRange(2, rf.col + 1, n - 1, 1).clearContent();
+  });
   const oldLast = tSh.getLastRow();
   const rowsNeeded = out.length + 1;
   if (tSh.getMaxRows() < rowsNeeded) tSh.insertRowsAfter(tSh.getMaxRows(), rowsNeeded - tSh.getMaxRows());
@@ -221,7 +242,11 @@ function saleSyncPair_(dst, p) {
   });
   SpreadsheetApp.flush();
 
-  return out.length + ' rows copied from "' + src.name + '" to "' + tSh.getName() + '" (read via ' + src.via + ')';
+  const salesCols = plan.filter(function (pl) { return pl.key === 'Sales Man Name'; })
+    .map(function (pl) { return '"' + tHdr[pl.col] + '"'; });
+  return out.length + ' rows copied from "' + src.name + '" to "' + tSh.getName() + '" (read via ' + src.via + ')' +
+    (salesCols.length ? '. Sales person from sales_exe -> ' + salesCols.join(', ') : '. No sales person column found in Scoot Sheet') +
+    (replacedFormulas.length ? ' (formula replaced)' : '');
 }
 
 /* ---------- HNS reader: Sheets API if added, else SpreadsheetApp ---------- */
