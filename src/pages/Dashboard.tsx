@@ -161,13 +161,28 @@ export default function Dashboard() {
         </Grid>
 
         <Grid size={{ xs: 12, md: 6 }}>
-          <ChartCard title="Biggest monthly gaps (KG)" subtitle={`${mkLabel(refMonth - 12)} qty minus average of last 3 months`} height={340}>
+          <ChartCard
+            title="Biggest drop vs last year (KG per month)"
+            subtitle={`Orange = what the party bought in ${mkLabel(refMonth - 12)}. Blue = what it buys now, per month (average of ${mkLabel(refMonth - 3)} – ${mkLabel(refMonth - 1)}). The space between them is the drop.`}
+            height={380}
+          >
             <BarChart
               layout="horizontal"
-              yAxis={[{ scaleType: 'band', data: d.topGap.map((r) => short(r.name)), width: 190 }]}
+              yAxis={[{
+                scaleType: 'band', data: d.topGap.map((_r, i) => i), width: 190,
+                // axis shows the short name; the tooltip heading also says the drop in plain words
+                valueFormatter: (i: number, ctx) => {
+                  const r = d.topGap[i];
+                  if (!r) return '';
+                  return ctx.location === 'tooltip' ? `${r.name} · ${fmtKg(r.gapKg)} less per month` : short(r.name);
+                },
+              }]}
               xAxis={[{ valueFormatter: (v: number) => `${Math.round(v / 1000)}k` }]}
-              series={[{ data: d.topGap.map((r) => r.gapKg), label: 'Gap', color: viz.series[0], valueFormatter: (v) => fmtKg(v ?? 0) }]}
-              hideLegend
+              series={[
+                { data: d.topGap.map((r) => r.lyMonth.qty), label: `${mkLabel(refMonth - 12)} (last year)`, color: viz.series[1], valueFormatter: (v) => fmtKg(v ?? 0) },
+                { data: d.topGap.map((r) => r.avg3Qty), label: 'Now (avg per month)', color: viz.series[0], valueFormatter: (v) => fmtKg(v ?? 0) },
+              ]}
+              slotProps={{ tooltip: { trigger: 'axis' } }}
               borderRadius={4}
               grid={{ vertical: true }}
               margin={{ left: 0, right: 16, top: 8, bottom: 0 }}
