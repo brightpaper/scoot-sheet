@@ -36,15 +36,15 @@ const SALE_SYNC = {
 
 // Scoot Sheet header -> names it may have in the HNS sheet (case, spaces and dots ignored)
 const SALE_SYNC_ALIASES = {
-  'Date':           ['Date', 'Bill Date', 'Inv Date', 'Invoice Date'],
-  'Bill':           ['Bill', 'Bill No', 'Invoice', 'Invoice No', 'Inv No'],
-  'Party Code':     ['Party Code', 'Code'],
-  'Party Name':     ['Party Name', 'Party'],
-  'Item Name':      ['Item Name', 'Item'],
-  'Reel size':      ['Reel size', 'Reel', 'Size'],
+  'Date':           ['Date', 'Bill Date', 'Inv Date', 'Invoice Date', 'Voucher Date', 'Vch Date', 'Doc Date', 'Sale Date'],
+  'Bill':           ['Bill', 'Bill No', 'Bill Number', 'Invoice', 'Invoice No', 'Inv No', 'Voucher No', 'Vch No', 'Doc No'],
+  'Party Code':     ['Party Code', 'PartyCode', 'Customer Code', 'Cust Code', 'Account Code', 'Acc Code', 'Ledger Code', 'Code'],
+  'Party Name':     ['Party Name', 'Party', 'Customer Name', 'Customer', 'Account Name', 'Ledger Name', 'Buyer'],
+  'Item Name':      ['Item Name', 'Item', 'Product Name', 'Product', 'Item Description', 'Description'],
+  'Reel size':      ['Reel size', 'Reel', 'Size', 'Reel Size (Inch)'],
   'GSM':            ['GSM'],
-  'QTY':            ['QTY', 'Quantity', 'Qty (KG)'],
-  'Net Amt':        ['Net Amt', 'NetAmt', 'Net Amount'],
+  'QTY':            ['QTY', 'Quantity', 'Qty (KG)', 'Qty KG', 'Weight', 'Net Wt', 'Net Weight', 'Kgs'],
+  'Net Amt':        ['Net Amt', 'NetAmt', 'Net Amount', 'Amount', 'Net Value', 'Taxable Amt', 'Taxable Value'],
   'Sales Man Name': ['Sales Man Name', 'Salesman Name', 'Sales Man', 'Salesman', 'Agent', 'Agent Name', 'Broker'],
   'Grade':          ['Grade'],
 };
@@ -94,7 +94,7 @@ function saleSyncPair_(src, dst, p) {
   // ---- read HNS ----
   const sVals = sSh.getDataRange().getValues();
   const sHdrRow = saleSyncFindHeader_(sVals);
-  if (sHdrRow < 0) throw new Error('header row with Date / Party Code / QTY not found in HNS ' + sSh.getName());
+  if (sHdrRow < 0) throw new Error('header row with Date / Party Code / QTY not found in HNS ' + sSh.getName() + '. Run saleSyncShowHeaders and send the log');
   const sNorm = sVals[sHdrRow].map(saleSyncNorm_);
   const sCol = {};
   Object.keys(SALE_SYNC_ALIASES).forEach(function (k) {
@@ -170,12 +170,28 @@ function saleSyncSheetByGid_(ss, gid) {
   return ss.getSheets().filter(function (s) { return s.getSheetId() === Number(gid); })[0] || null;
 }
 
+// first row (of the top 20) that has a Date, a Party Code and a QTY column under any of their names
 function saleSyncFindHeader_(vals) {
-  for (let i = 0; i < Math.min(10, vals.length); i++) {
+  const has = function (n, key) {
+    return SALE_SYNC_ALIASES[key].some(function (a) { return n.indexOf(saleSyncNorm_(a)) >= 0; });
+  };
+  for (let i = 0; i < Math.min(20, vals.length); i++) {
     const n = vals[i].map(saleSyncNorm_);
-    if (n.indexOf('date') >= 0 && n.indexOf('partycode') >= 0 && (n.indexOf('qty') >= 0 || n.indexOf('quantity') >= 0)) return i;
+    if (SALE_SYNC_REQUIRED.every(function (k) { return has(n, k); })) return i;
   }
   return -1;
+}
+
+/** Run this from the editor to see the top rows of each HNS tab in the log (to match column names). */
+function saleSyncShowHeaders() {
+  const src = SpreadsheetApp.openById(SALE_SYNC.SOURCE_ID);
+  SALE_SYNC.PAIRS.forEach(function (p) {
+    const sh = saleSyncSheetByGid_(src, p.sourceGid);
+    if (!sh) { console.log(p.name + ': tab gid ' + p.sourceGid + ' not found'); return; }
+    const n = Math.min(5, sh.getLastRow());
+    const rows = n ? sh.getRange(1, 1, n, sh.getLastColumn()).getDisplayValues() : [];
+    console.log(p.name + ' — "' + sh.getName() + '"' + String.fromCharCode(10) + rows.map(function (r, i) { return 'row ' + (i + 1) + ': ' + r.join(' | '); }).join(String.fromCharCode(10)));
+  });
 }
 
 function saleSyncNorm_(s) {
