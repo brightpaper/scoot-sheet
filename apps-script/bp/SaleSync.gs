@@ -2,24 +2,30 @@
  * SaleSync.gs — BP
  * Copies the HNS BP sale data into this Scoot Sheet, so the app shows live data month-wise.
  *
- *   HNS BP  25-26  ->  LAST YEAR SALE     (this sheet, gid 0)
- *   HNS BP  26-27  ->  CURRENT YEAR SALE  (this sheet, gid 831607698)
+ *   HNS BP  Sales_FY25-26  ->  LAST YEAR SALE     (this sheet, gid 0)
+ *   HNS BP  Sales_FY26-27  ->  CURRENT YEAR SALE  (this sheet, gid 831607698)
+ *
+ * Column mapping (HNS -> Scoot Sheet):
+ *   bill_date -> Date        bill_no -> Bill          pty_code -> Party Code   party_name -> Party Name
+ *   item_name -> Item Name   reel_size -> Reel size   gsm -> GSM               qty -> QTY
+ *   netamt -> Net Amt        sales_exe -> Sales Man Name
+ *   Grade is made from Item Name ("DB 63.5*96*230 X" -> "DB 230 GSM X").
  *
  * Add this as a NEW file next to Code.gs. Code.gs is not changed.
  *
- * How to use (once):
- *   1. Apps Script editor -> select  saleSyncNow  -> Run  (allow access the first time).
- *   2. Check both tabs. Then select  saleSyncInstallTrigger  -> Run.
- *      From then on it runs by itself every 30 minutes.
- *   To stop:  run  saleSyncRemoveTrigger.
+ * Setup (once):
+ *   1. Apps Script editor -> Services (+) -> "Google Sheets API" -> Add.
+ *      (Reads the big HNS file without opening all of it. Without it the script still
+ *       tries the normal way, which can fail with "An unknown error has occurred".)
+ *   2. Select  saleSyncNow  -> Run  (allow access the first time). Read the log.
+ *   3. Check both tabs. Then select  saleSyncInstallTrigger  -> Run: it then runs every 30 minutes.
+ *   To stop:  saleSyncRemoveTrigger.   To see HNS headers:  saleSyncShowHeaders.
  *
  * Safety:
  *   - Columns are found by header name in both sheets (never by letter).
- *   - The header row of this sheet is never touched.
- *   - Columns that hold a formula in this sheet are never written or cleared.
- *   - If the HNS tab cannot be read, has no rows, or lacks a column this sheet has
- *     (Grade excepted: it is made from Item Name), nothing in this sheet is changed.
- *     Run saleSyncNow from the editor and read the log to see why.
+ *   - The header row of this sheet and its formula columns are never written or cleared.
+ *   - If the HNS tab cannot be read, has no rows, or lacks a column this sheet needs,
+ *     nothing in this sheet is changed (the log says why).
  */
 
 const SALE_SYNC = {
@@ -32,36 +38,35 @@ const SALE_SYNC = {
   DATE_FORMAT: 'dd/MM/yyyy',
 };
 
-/* ------------------------------------------------------------------ */
-
-// Scoot Sheet header -> names it may have in the HNS sheet (case, spaces and dots ignored)
+// Scoot Sheet header -> names it may have in HNS (case, spaces, dots and _ ignored)
 const SALE_SYNC_ALIASES = {
-  'Date':           ['Date', 'Bill Date', 'Inv Date', 'Invoice Date', 'Voucher Date', 'Vch Date', 'Doc Date', 'Sale Date'],
-  'Bill':           ['Bill', 'Bill No', 'Bill Number', 'Invoice', 'Invoice No', 'Inv No', 'Voucher No', 'Vch No', 'Doc No'],
-  'Party Code':     ['Party Code', 'PartyCode', 'Customer Code', 'Cust Code', 'Account Code', 'Acc Code', 'Ledger Code', 'Code'],
-  'Party Name':     ['Party Name', 'Party', 'Customer Name', 'Customer', 'Account Name', 'Ledger Name', 'Buyer'],
-  'Item Name':      ['Item Name', 'Item', 'Product Name', 'Product', 'Item Description', 'Description'],
-  'Reel size':      ['Reel size', 'Reel', 'Size', 'Reel Size (Inch)'],
-  'GSM':            ['GSM'],
-  'QTY':            ['QTY', 'Quantity', 'Qty (KG)', 'Qty KG', 'Weight', 'Net Wt', 'Net Weight', 'Kgs'],
-  'Net Amt':        ['Net Amt', 'NetAmt', 'Net Amount', 'Amount', 'Net Value', 'Taxable Amt', 'Taxable Value'],
-  'Sales Man Name': ['Sales Man Name', 'Salesman Name', 'Sales Man', 'Salesman', 'Agent', 'Agent Name', 'Broker'],
+  'Date':           ['bill_date', 'Date', 'Bill Date', 'Invoice Date'],
+  'Bill':           ['bill_no', 'Bill', 'Bill No', 'Invoice No'],
+  'Party Code':     ['pty_code', 'Party Code', 'Customer Code'],
+  'Party Name':     ['party_name', 'Party Name', 'Customer Name'],
+  'Item Name':      ['item_name', 'Item Name', 'Item'],
+  'Reel size':      ['reel_size', 'Reel size', 'Reel'],
+  'GSM':            ['gsm', 'GSM'],
+  'QTY':            ['qty', 'QTY', 'Quantity'],
+  'Net Amt':        ['netamt', 'Net Amt', 'Net Amount'],
+  'Sales Man Name': ['sales_exe', 'Sales Man Name', 'Salesman', 'Sales Executive'],
   'Grade':          ['Grade'],
 };
 const SALE_SYNC_REQUIRED = ['Date', 'Party Code', 'QTY'];
+
+/* ------------------------------------------------------------------ */
 
 function saleSyncNow() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) { console.log('Another sync is running. Skipped.'); return; }
   try {
-    const src = SpreadsheetApp.openById(SALE_SYNC.SOURCE_ID);
     const dst = SpreadsheetApp.getActiveSpreadsheet();
     const report = [];
     SALE_SYNC.PAIRS.forEach(function (p) {
       try {
-        report.push(p.name + ': ' + saleSyncPair_(src, dst, p));
+        report.push(p.name + ': ' + saleSyncPair_(dst, p));
       } catch (e) {
-        report.push(p.name + ': NOT synced — ' + e.message);
+        report.push(p.name + ': NOT synced — ' + (e && e.message ? e.message : e));
       }
     });
     console.log(report.join('\n'));
@@ -83,22 +88,32 @@ function saleSyncRemoveTrigger() {
   });
 }
 
+/** Logs the top 5 rows of each HNS tab (to check column names). */
+function saleSyncShowHeaders() {
+  SALE_SYNC.PAIRS.forEach(function (p) {
+    try {
+      const src = saleSyncSource_(SALE_SYNC.SOURCE_ID, p.sourceGid);
+      const rows = src.top(5);
+      console.log(p.name + ' — "' + src.name + '" (' + src.lastRow + ' rows, read via ' + src.via + ')\n' +
+        rows.map(function (r, i) { return 'row ' + (i + 1) + ': ' + r.join(' | '); }).join('\n'));
+    } catch (e) {
+      console.log(p.name + ': could not read — ' + (e && e.message ? e.message : e));
+    }
+  });
+}
+
 /* ------------------------------------------------------------------ */
 
-function saleSyncPair_(src, dst, p) {
-  const sSh = saleSyncSheetByGid_(src, p.sourceGid);
-  const tSh = saleSyncSheetByGid_(dst, p.targetGid);
-  if (!sSh) throw new Error('HNS tab gid ' + p.sourceGid + ' not found');
+function saleSyncPair_(dst, p) {
+  const src = saleSyncSource_(SALE_SYNC.SOURCE_ID, p.sourceGid);
+  const tSh = dst.getSheets().filter(function (s) { return s.getSheetId() === Number(p.targetGid); })[0];
   if (!tSh) throw new Error('Scoot Sheet tab gid ' + p.targetGid + ' not found');
 
-  // ---- read HNS: top 20 rows for the header, then only the columns we need (big sheets) ----
-  const sLastRow = sSh.getLastRow();
-  const sLastCol = sSh.getLastColumn();
-  if (sLastRow < 2 || sLastCol < 1) throw new Error('HNS ' + sSh.getName() + ' is empty');
-  const sTop = sSh.getRange(1, 1, Math.min(20, sLastRow), sLastCol).getValues();
-  const sHdrRow = saleSyncFindHeader_(sTop);
-  if (sHdrRow < 0) throw new Error('header row with Date / Party Code / QTY not found in HNS ' + sSh.getName() + '. Run saleSyncShowHeaders and send the log');
-  const sNorm = sTop[sHdrRow].map(saleSyncNorm_);
+  // ---- HNS header ----
+  const top = src.top(20);
+  const hdrRow = saleSyncFindHeader_(top);
+  if (hdrRow < 0) throw new Error('header row (date / party code / qty) not found in HNS "' + src.name + '". Run saleSyncShowHeaders and send the log');
+  const sNorm = top[hdrRow].map(saleSyncNorm_);
   const sCol = {};
   Object.keys(SALE_SYNC_ALIASES).forEach(function (k) {
     sCol[k] = -1;
@@ -108,112 +123,160 @@ function saleSyncPair_(src, dst, p) {
       return false;
     });
   });
-  SALE_SYNC_REQUIRED.forEach(function (k) {
-    if (sCol[k] < 0) throw new Error('HNS ' + sSh.getName() + ' has no "' + k + '" column');
-  });
 
-  // ---- Scoot Sheet header (row 1) ----
+  // ---- Scoot Sheet header (row 1): which columns to write ----
   const tLastCol = tSh.getLastColumn();
   const tHdr = tSh.getRange(1, 1, 1, tLastCol).getValues()[0];
   const tFormulas = tSh.getRange(1, 1, Math.min(2, Math.max(tSh.getLastRow(), 1)), tLastCol).getFormulas();
-  const isFormulaCol = function (c) { return tFormulas.some(function (r) { return r[c] && r[c] !== ''; }); };
-
-  // which Scoot Sheet columns we write
-  const plan = []; // { col, key }
+  const isFormulaCol = function (c) { return tFormulas.some(function (r) { return !!r[c]; }); };
+  const plan = [];
   const missing = [];
   tHdr.forEach(function (h, c) {
     const key = Object.keys(SALE_SYNC_ALIASES).filter(function (k) { return saleSyncNorm_(k) === saleSyncNorm_(h); })[0];
-    if (!key) return;
-    if (isFormulaCol(c)) return; // formula column: leave it alone
+    if (!key || isFormulaCol(c)) return;
     if (sCol[key] < 0 && key !== 'Grade') missing.push(key);
     plan.push({ col: c, key: key });
   });
-  if (!plan.length) throw new Error('no matching headers in Scoot Sheet ' + tSh.getName());
-  // a Scoot Sheet column with no match in HNS would be wiped — stop and change nothing instead
-  if (missing.length) throw new Error('HNS ' + sSh.getName() + ' has no column for: ' + missing.join(', ') +
-    '. Add its HNS header name to SALE_SYNC_ALIASES. Scoot Sheet left as it was');
+  if (!plan.length) throw new Error('no matching headers in Scoot Sheet "' + tSh.getName() + '"');
+  if (missing.length) throw new Error('HNS "' + src.name + '" has no column for: ' + missing.join(', ') + '. Scoot Sheet left as it was');
 
-  // read just the needed HNS columns, each as one block
-  const firstData = sHdrRow + 2; // 1-based row after the header
-  const nData = sLastRow - firstData + 1;
-  if (nData < 1) throw new Error('HNS ' + sSh.getName() + ' has no sale rows — Scoot Sheet left as it was');
-  const colData = {}; // HNS column index -> values
-  Object.keys(sCol).forEach(function (k) {
-    const ci = sCol[k];
-    if (ci >= 0 && !colData[ci]) colData[ci] = sSh.getRange(firstData, ci + 1, nData, 1).getValues();
-  });
-  const cell = function (row, ci) { return colData[ci][row][0]; };
+  // ---- HNS data: only the needed columns ----
+  const firstData = hdrRow + 2; // 1-based
+  const nData = src.lastRow - firstData + 1;
+  if (nData < 1) throw new Error('HNS "' + src.name + '" has no sale rows. Scoot Sheet left as it was');
+  const need = {};
+  plan.forEach(function (pl) { if (sCol[pl.key] >= 0) need[sCol[pl.key]] = true; });
+  need[sCol['Date']] = true; need[sCol['Party Code']] = true;
+  if (sCol['Item Name'] >= 0) need[sCol['Item Name']] = true;
+  const cols = src.columns(Object.keys(need).map(Number), firstData, nData); // ci -> array
 
-  // ---- build rows (skip blank / total rows: need a date and a party code) ----
   const out = [];
   for (let i = 0; i < nData; i++) {
-    const r = { };
-    Object.keys(colData).forEach(function (ci) { r[ci] = cell(i, ci); });
-    const date = r[sCol['Date']];
-    const code = String(r[sCol['Party Code']] || '').trim();
-    if (!date || !code) continue;
-    if (!(date instanceof Date) && isNaN(Date.parse(date)) && !/^\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}$/.test(String(date).trim())) continue;
+    const date = saleSyncDate_(cols[sCol['Date']][i]);
+    const code = String(cols[sCol['Party Code']][i] == null ? '' : cols[sCol['Party Code']][i]).trim();
+    if (!date || !code) continue; // blank / total rows
     out.push(plan.map(function (pl) {
+      if (pl.key === 'Date') return date;
       if (sCol[pl.key] >= 0) {
-        const v = r[sCol[pl.key]];
-        return typeof v === 'string' ? v.trim() : v;
+        const v = cols[sCol[pl.key]][i];
+        return v == null ? '' : (typeof v === 'string' ? v.trim() : v);
       }
-      if (pl.key === 'Grade') return saleSyncGrade_(sCol['Item Name'] >= 0 ? r[sCol['Item Name']] : '');
+      if (pl.key === 'Grade') return saleSyncGrade_(sCol['Item Name'] >= 0 ? cols[sCol['Item Name']][i] : '');
       return '';
     }));
   }
-  if (!out.length) throw new Error('HNS ' + sSh.getName() + ' has no sale rows — Scoot Sheet left as it was');
+  if (!out.length) throw new Error('HNS "' + src.name + '" has no rows with a date and party code. Scoot Sheet left as it was');
 
-  // ---- write: one column block at a time (formula columns in between are skipped) ----
+  // ---- write ----
   const oldLast = tSh.getLastRow();
-  const need = out.length + 1;
-  if (tSh.getMaxRows() < need) tSh.insertRowsAfter(tSh.getMaxRows(), need - tSh.getMaxRows());
-
+  const rowsNeeded = out.length + 1;
+  if (tSh.getMaxRows() < rowsNeeded) tSh.insertRowsAfter(tSh.getMaxRows(), rowsNeeded - tSh.getMaxRows());
   plan.forEach(function (pl, j) {
-    const colVals = out.map(function (row) { return [row[j]]; });
     const rng = tSh.getRange(2, pl.col + 1, out.length, 1);
-    rng.setValues(colVals);
+    rng.setValues(out.map(function (row) { return [row[j]]; }));
     if (pl.key === 'Date') rng.setNumberFormat(SALE_SYNC.DATE_FORMAT);
-    if (oldLast > need) tSh.getRange(need + 1, pl.col + 1, oldLast - need, 1).clearContent();
+    if (oldLast > rowsNeeded) tSh.getRange(rowsNeeded + 1, pl.col + 1, oldLast - rowsNeeded, 1).clearContent();
   });
+  SpreadsheetApp.flush();
 
-  return out.length + ' rows copied from "' + sSh.getName() + '" to "' + tSh.getName() + '"' +
-         (sCol['Grade'] < 0 ? ' (Grade made from Item Name)' : '');
+  return out.length + ' rows copied from "' + src.name + '" to "' + tSh.getName() + '" (read via ' + src.via + ')';
 }
 
-function saleSyncSheetByGid_(ss, gid) {
-  return ss.getSheets().filter(function (s) { return s.getSheetId() === Number(gid); })[0] || null;
+/* ---------- HNS reader: Sheets API if added, else SpreadsheetApp ---------- */
+
+function saleSyncSource_(id, gid) {
+  if (typeof Sheets !== 'undefined' && Sheets.Spreadsheets) {
+    const meta = Sheets.Spreadsheets.get(id, { fields: 'sheets.properties(sheetId,title,gridProperties)' });
+    const prop = (meta.sheets || []).map(function (s) { return s.properties; })
+      .filter(function (pr) { return pr.sheetId === Number(gid); })[0];
+    if (!prop) throw new Error('HNS tab gid ' + gid + ' not found');
+    const q = "'" + prop.title.replace(/'/g, "''") + "'";
+    const lastCol = prop.gridProperties.columnCount;
+    return {
+      name: prop.title, via: 'Sheets API', lastRow: prop.gridProperties.rowCount,
+      top: function (n) {
+        const r = Sheets.Spreadsheets.Values.get(id, q + '!A1:' + saleSyncColLetter_(lastCol) + n,
+          { valueRenderOption: 'FORMATTED_VALUE' });
+        return (r.values || []).map(function (row) { while (row.length < lastCol) row.push(''); return row; });
+      },
+      columns: function (cis, firstRow, n) {
+        const ranges = cis.map(function (ci) {
+          const L = saleSyncColLetter_(ci + 1);
+          return q + '!' + L + firstRow + ':' + L + (firstRow + n - 1);
+        });
+        const res = Sheets.Spreadsheets.Values.batchGet(id, {
+          ranges: ranges, majorDimension: 'COLUMNS',
+          valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'SERIAL_NUMBER',
+        });
+        const out = {};
+        cis.forEach(function (ci, k) {
+          const vr = res.valueRanges[k];
+          const arr = (vr && vr.values && vr.values[0]) ? vr.values[0] : [];
+          while (arr.length < n) arr.push('');
+          out[ci] = arr;
+        });
+        return out;
+      },
+    };
+  }
+
+  const ss = SpreadsheetApp.openById(id);
+  const sh = ss.getSheets().filter(function (s) { return s.getSheetId() === Number(gid); })[0];
+  if (!sh) throw new Error('HNS tab gid ' + gid + ' not found');
+  const lastCol = sh.getLastColumn();
+  return {
+    name: sh.getName(), via: 'SpreadsheetApp', lastRow: sh.getLastRow(),
+    top: function (n) { return sh.getRange(1, 1, Math.min(n, sh.getLastRow()), lastCol).getDisplayValues(); },
+    columns: function (cis, firstRow, n) {
+      const out = {};
+      cis.forEach(function (ci) {
+        out[ci] = sh.getRange(firstRow, ci + 1, n, 1).getValues().map(function (r) { return r[0]; });
+      });
+      return out;
+    },
+  };
 }
 
-// first row (of the top 20) that has a Date, a Party Code and a QTY column under any of their names
-function saleSyncFindHeader_(vals) {
+/* ---------- helpers ---------- */
+
+function saleSyncFindHeader_(rows) {
   const has = function (n, key) {
     return SALE_SYNC_ALIASES[key].some(function (a) { return n.indexOf(saleSyncNorm_(a)) >= 0; });
   };
-  for (let i = 0; i < Math.min(20, vals.length); i++) {
-    const n = vals[i].map(saleSyncNorm_);
+  for (let i = 0; i < rows.length; i++) {
+    const n = rows[i].map(saleSyncNorm_);
     if (SALE_SYNC_REQUIRED.every(function (k) { return has(n, k); })) return i;
   }
   return -1;
 }
 
-/** Run this from the editor to see the top rows of each HNS tab in the log (to match column names). */
-function saleSyncShowHeaders() {
-  const src = SpreadsheetApp.openById(SALE_SYNC.SOURCE_ID);
-  SALE_SYNC.PAIRS.forEach(function (p) {
-    const sh = saleSyncSheetByGid_(src, p.sourceGid);
-    if (!sh) { console.log(p.name + ': tab gid ' + p.sourceGid + ' not found'); return; }
-    const n = Math.min(5, sh.getLastRow());
-    const rows = n ? sh.getRange(1, 1, n, sh.getLastColumn()).getDisplayValues() : [];
-    console.log(p.name + ' — "' + sh.getName() + '"' + String.fromCharCode(10) + rows.map(function (r, i) { return 'row ' + (i + 1) + ': ' + r.join(' | '); }).join(String.fromCharCode(10)));
-  });
+// Date object, Sheets serial number, "2025-04-01 0:00:00" or "01/04/2025" -> Date (local, no time). Else null.
+function saleSyncDate_(v) {
+  if (v instanceof Date) return isNaN(v) ? null : new Date(v.getFullYear(), v.getMonth(), v.getDate());
+  if (typeof v === 'number' && v > 20000 && v < 80000) {
+    const d = new Date(1899, 11, 30);
+    d.setDate(d.getDate() + Math.floor(v));
+    return d;
+  }
+  const s = String(v == null ? '' : v).trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+  m = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
+  if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
+  return null;
 }
 
 function saleSyncNorm_(s) {
   return String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
-// "FBB 56*57*320 TNPL AURA FOLD PLUS" -> "FBB 320 GSM TNPL AURA FOLD PLUS" (same as the Grade column today)
+function saleSyncColLetter_(n) {
+  let s = '';
+  while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+  return s;
+}
+
+// "DB 63.5*96*230 DIYAN SUN PRIME" -> "DB 230 GSM DIYAN SUN PRIME" (same as the Grade column today)
 function saleSyncGrade_(item) {
-  return String(item || '').trim().replace(/\b\d+(?:\.\d+)?\s*\*\s*\d+(?:\.\d+)?\s*\*\s*(\d+)\b/, '$1 GSM').replace(/\s+/g, ' ');
+  return String(item == null ? '' : item).trim().replace(/\b\d+(?:\.\d+)?\s*\*\s*\d+(?:\.\d+)?\s*\*\s*(\d+)\b/, '$1 GSM').replace(/\s+/g, ' ');
 }
