@@ -53,7 +53,7 @@ export default function Layout({ children, mode, toggleMode }: { children: React
   for (let k = maxM; k >= minM; k--) months.push(k);
 
   const nav = (
-    <Box sx={{ width: DRAWER, display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <Box sx={{ width: '100%', display: 'flex', flexDirection: 'column', height: '100%' }}>
       <Toolbar>
         <Typography variant="h6" noWrap>Scoot Sheet</Typography>
       </Toolbar>
@@ -144,7 +144,7 @@ export default function Layout({ children, mode, toggleMode }: { children: React
         variant={desktop ? 'permanent' : 'temporary'}
         open={desktop || open}
         onClose={() => setOpen(false)}
-        sx={{ width: { md: DRAWER }, flexShrink: 0, '& .MuiDrawer-paper': { width: DRAWER, boxSizing: 'border-box' } }}
+        sx={{ width: { md: DRAWER }, flexShrink: 0, '& .MuiDrawer-paper': { width: DRAWER, boxSizing: 'border-box', overflowX: 'hidden' } }}
       >
         {nav}
       </Drawer>
