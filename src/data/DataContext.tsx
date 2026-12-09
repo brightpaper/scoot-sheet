@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DEFAULT_COMPANY } from '../config';
 import { buildModel, type Model, type ScootRow } from '../lib/analytics';
-import { ApiError, fetchData, getToken, setToken, signOut as apiSignOut, type ApiCall, type ApiData } from '../lib/api';
+import { ApiError, fetchData, getToken, refreshToken, setToken, signOut as apiSignOut, tokenMinutesLeft, type ApiCall, type ApiData } from '../lib/api';
 import { mk } from '../lib/format';
 
 export interface Filters {
@@ -67,6 +67,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
       .finally(() => alive && setLoading(false));
     return () => { alive = false; };
   }, [companyId, nonce]);
+
+  // keep the 1-hour Google token fresh while the app is open; show sign-in if Google wants a click
+  useEffect(() => {
+    const onAsk = () => setNeedSignIn(true);
+    window.addEventListener('scoot:signin', onAsk);
+    const id = setInterval(() => {
+      if (getToken() && tokenMinutesLeft() < 10) void refreshToken();
+    }, 4 * 60_000);
+    return () => { window.removeEventListener('scoot:signin', onAsk); clearInterval(id); };
+  }, []);
 
   const setCompanyId = useCallback((id: string) => {
     localStorage.setItem('company', id);

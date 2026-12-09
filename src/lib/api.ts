@@ -103,6 +103,37 @@ export function getToken(): string | null {
   return null;
 }
 export const setToken = (t: string) => sessionStorage.setItem(KEY, t);
+
+/** Minutes until the saved token runs out (0 if none). */
+export function tokenMinutesLeft(): number {
+  const t = sessionStorage.getItem(KEY);
+  return t ? Math.max(0, (tokenExp(t) - Date.now()) / 60_000) : 0;
+}
+
+/**
+ * Google ID tokens last 1 hour. Ask Google for a fresh one without a click
+ * (auto sign-in with the account already chosen). Resolves null if Google needs the user.
+ */
+let refreshing: Promise<string | null> | null = null;
+export function refreshToken(): Promise<string | null> {
+  if (!GOOGLE_CLIENT_ID) return Promise.resolve(null);
+  refreshing ??= loadGis()
+    .then(() => new Promise<string | null>((resolve) => {
+      const id = window.google!.accounts.id;
+      const timer = setTimeout(() => resolve(null), 12_000);
+      id.initialize({
+        client_id: GOOGLE_CLIENT_ID, auto_select: true, hd: 'brightpaper.co.in', use_fedcm_for_prompt: true,
+        callback: (r) => { clearTimeout(timer); setToken(r.credential); resolve(r.credential); },
+      });
+      id.prompt();
+    }))
+    .catch(() => null)
+    .finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+/** Tells the app to show the sign-in page (fresh token could not be got silently). */
+const askSignIn = () => window.dispatchEvent(new Event('scoot:signin'));
 export function signOut() {
   sessionStorage.removeItem(KEY);
   window.google?.accounts?.id?.disableAutoSelect();
@@ -115,12 +146,19 @@ export class ApiError extends Error {
   constructor(status: number, msg: string) { super(msg); this.status = status; }
 }
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const t = getToken();
+async function call<T>(path: string, init?: RequestInit, retried = false): Promise<T> {
+  const hadToken = !!sessionStorage.getItem(KEY); // signed in this session (token may have run out)
+  let t = getToken();
+  if (!t && hadToken && GOOGLE_CLIENT_ID) t = await refreshToken(); // expired: get a new one first
   const res = await fetch(path, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...(t ? { Authorization: `Bearer ${t}` } : {}), ...(init?.headers || {}) },
   });
+  if (res.status === 401 && GOOGLE_CLIENT_ID && (t || hadToken)) {
+    sessionStorage.removeItem(KEY);
+    if (!retried && (await refreshToken())) return call<T>(path, init, true); // once, with the new token
+    askSignIn();
+  }
   let body: { ok?: boolean; msg?: string } & Record<string, unknown>;
   try {
     body = await res.json();
