@@ -126,13 +126,13 @@ export default function Dashboard() {
         </Grid>
 
         <Grid size={{ xs: 12, lg: 8 }}>
-          <ChartCard title="Monthly sale quantity (MT)" subtitle={`${fyLabel(model.cyFyStart)} vs ${fyLabel(model.lyFyStart)} · ${fytdNote}`}>
+          <ChartCard title="Monthly sale quantity (KG)" subtitle={`${fyLabel(model.cyFyStart)} vs ${fyLabel(model.lyFyStart)} · ${fytdNote}`}>
             <BarChart
               xAxis={[{ scaleType: 'band', data: MONTHS_SHORT.slice(3).concat(MONTHS_SHORT.slice(0, 3)), categoryGapRatio: 0.3, barGapRatio: 0.15 }]}
-              yAxis={[{ valueFormatter: (v: number) => `${Math.round(v / 1000)}` , width: 48 }]}
+              yAxis={[{ valueFormatter: (v: number) => new Intl.NumberFormat('en-IN').format(v), width: 84 }]}
               series={[
-                { label: fyLabel(model.lyFyStart), data: d.ly.qty, color: viz.series[1], valueFormatter: (v) => fmtMT(v ?? 0) },
-                { label: fyLabel(model.cyFyStart), data: d.cy.qty.map((v, i) => (i < elapsed ? v : null)), color: viz.series[0], valueFormatter: (v) => (v === null ? '–' : fmtMT(v)) },
+                { label: fyLabel(model.lyFyStart), data: d.ly.qty, color: viz.series[1], valueFormatter: (v) => fmtKg(v ?? 0) },
+                { label: fyLabel(model.cyFyStart), data: d.cy.qty.map((v, i) => (i < elapsed ? v : null)), color: viz.series[0], valueFormatter: (v) => (v === null ? '–' : fmtKg(v)) },
               ]}
               borderRadius={4}
               grid={{ horizontal: true }}
