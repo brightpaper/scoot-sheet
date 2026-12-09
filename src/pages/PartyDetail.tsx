@@ -30,7 +30,7 @@ import { WA_COMPANIES } from '../config';
 import { useData } from '../data/DataContext';
 import { fyLabel, growthPct, monthlyTotals, parseISO } from '../lib/analytics';
 import { fetchBills, type ApiBill } from '../lib/api';
-import { cleanMobile, followUp } from '../lib/followup';
+import { cleanMobile, followUp, mobileList } from '../lib/followup';
 import { MONTHS_SHORT, fmtDate, fmtDateTime, fmtINR, fmtINRShort, fmtKg, fmtMT, mkLabel, mkMonth } from '../lib/format';
 import { VIZ } from '../theme';
 import { ChartCard } from './Dashboard';
@@ -91,8 +91,9 @@ export default function PartyDetail() {
 
   // WhatsApp number, like Code.gs: the Code sheet mobile, else the newest number in this
   // party's call log, else whatever is typed here.
-  const autoNo = row ? (cleanMobile(row.mobile) || cleanMobile(row.calls.find((c) => cleanMobile(c.contactNo))?.contactNo || '')).replace(/^91(?=\d{10}$)/, '') : '';
-  const fromSheet = !!row && !!cleanMobile(row.mobile);
+  const sheetNos = row ? mobileList(row.mobile) : [];
+  const autoNo = row ? (sheetNos[0] || mobileList(row.calls.find((c) => mobileList(c.contactNo).length)?.contactNo || '')[0] || '') : '';
+  const fromSheet = sheetNos.length > 0;
   const [waNo, setWaNo] = useState(autoNo);
   useEffect(() => setWaNo(autoNo), [autoNo]);
 
@@ -182,7 +183,15 @@ export default function PartyDetail() {
             <CardContent>
               <Grid container spacing={1.5}>
                 <Grid size={6}><Info label="Owner" value={row.owner} /></Grid>
-                <Grid size={6}><Info label="Mobile" value={row.mobile && <Link href={`tel:${row.mobile}`}>{row.mobile}</Link>} /></Grid>
+                <Grid size={6}><Info label="Mobile" value={
+                  sheetNos.length ? (
+                    <Stack spacing={0.25}>{sheetNos.map((n) => <Link key={n} href={`tel:${n}`}>{n}</Link>)}</Stack>
+                  ) : row.mobile ? (
+                    <Tooltip title={`Code sheet has "${row.mobile}". Format the Mobile column as Plain text and type the number again, e.g. 9825021606 / 9376512345.`}>
+                      <Typography variant="body2" color="error" sx={{ fontWeight: 500 }}>Wrong number in Code sheet</Typography>
+                    </Tooltip>
+                  ) : null
+                } /></Grid>
                 <Grid size={6}><Info label="City" value={row.city} /></Grid>
                 <Grid size={6}><Info label="Marketing Executive" value={row.coordinator} /></Grid>
                 <Grid size={6}><Info label="Last order" value={fmtDate(row.lastOrderDate)} /></Grid>

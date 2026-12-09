@@ -194,6 +194,23 @@ export function followUp(x: FollowUpInput) {
   return { priority, priReason, reasons, asks, copyText, waList, dropPct, bigDrop, avgQty, avgAmt, cur3Qty, cur3Amt, diffAmt, diffQty };
 }
 
+/**
+ * All valid 10-digit mobile numbers in a cell, e.g. "98250 21606 / 9376512345" -> two numbers.
+ * Parts are split on / , ; | & "or" and new lines; spaces inside one number are allowed.
+ * A part that is not 10 digits (after removing +91 / 0) is dropped, so a cell that Sheets
+ * turned into one big number (70,698,428,089,376,500,000) gives an empty list.
+ */
+export function mobileList(raw: string): string[] {
+  const out: string[] = [];
+  for (const part of String(raw ?? '').split(/[/,;|&\n]+|\bor\b/i)) {
+    let d = part.replace(/\D/g, '');
+    if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+    else if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+    if (/^[6-9]\d{9}$/.test(d) && !out.includes(d)) out.push(d);
+  }
+  return out;
+}
+
 /** cleanMobile_() — 10 digits -> 91XXXXXXXXXX for wa.me links */
 export function cleanMobile(raw: string): string {
   let d = String(raw ?? '').replace(/[^0-9]/g, '');

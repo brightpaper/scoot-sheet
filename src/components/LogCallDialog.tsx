@@ -15,6 +15,7 @@ import type { ScootRow } from '../lib/analytics';
 import { postCall } from '../lib/api';
 import CallHistory from './CallHistory';
 import { REMIND_BEFORE_MIN, prepareReminders } from './CallReminder';
+import { mobileList } from '../lib/followup';
 
 /**
  * Call form — same fields and rules as the Apps Script dialog (submitCallLog):
@@ -41,11 +42,11 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
       setOutcome('');
       setRemark('');
       // Like Code.gs: the newest non-empty contact / number from this party's calls,
-      // then the Code sheet's owner / mobile. Number keeps only its last 10 digits (+91 removed).
+      // then the Code sheet's owner / mobile. Number must be a valid 10-digit mobile (+91 removed).
       const lastWith = (k: 'contact' | 'contactNo') => party.calls.find((c) => String(c[k] || '').trim())?.[k] || '';
-      const digits10 = (s: string) => s.replace(/\D/g, '').slice(-10);
+      const digits10 = (s: string) => mobileList(s)[0] || '';
       setContact(lastWith('contact') || party.owner || '');
-      setContactNo(digits10(lastWith('contactNo') || party.mobile || ''));
+      setContactNo(digits10(lastWith('contactNo')) || digits10(party.mobile || ''));
       setNext('');
       setNextTime('');
       setErr(null);

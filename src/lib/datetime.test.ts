@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import { toISO, toISODateTime } from '../../api/_lib/load';
 import { parseISO } from './analytics';
 
@@ -17,4 +17,17 @@ test('parseISO keeps the time', () => {
   const d = parseISO('2026-12-10T16:00')!;
   expect([d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()]).toEqual([2026, 11, 10, 16, 0]);
   expect(parseISO('2026-12-10')!.getHours()).toBe(0);
+});
+
+import { mobileList } from './followup';
+describe('mobileList', () => {
+  it('splits several numbers', () => {
+    expect(mobileList('98250 21606 / 9376512345')).toEqual(['9825021606', '9376512345']);
+    expect(mobileList('+91 9825021606, 09376512345 or 9825021606')).toEqual(['9825021606', '9376512345']);
+  });
+  it('drops numbers Sheets turned into one big number', () => {
+    expect(mobileList('70,698,428,089,376,500,000')).toEqual([]);
+    expect(mobileList('70698428089376500000')).toEqual([]);
+    expect(mobileList('')).toEqual([]);
+  });
 });
