@@ -13,6 +13,7 @@ import AlarmIcon from '@mui/icons-material/AlarmOn';
 import PhoneIcon from '@mui/icons-material/Phone';
 import { useData } from '../data/DataContext';
 import type { CallRow, ScootRow } from '../lib/analytics';
+import CallHistory from './CallHistory';
 
 /** The pop-up comes this many minutes before the next-call time. */
 export const REMIND_BEFORE_MIN = 10;
@@ -187,8 +188,10 @@ export default function CallReminder() {
           {who && <Typography variant="h6">{who}</Typography>}
           {num && <Typography variant="h5" sx={{ fontWeight: 600, letterSpacing: 1 }}>{num}</Typography>}
           <Typography color="text.secondary">{cur.row.code} · {cur.call.coordinator}</Typography>
-          {cur.call.remark && <Typography sx={{ mt: 1, fontStyle: 'italic' }}>Last note: “{cur.call.remark}”</Typography>}
         </Stack>
+        <Box sx={{ mt: 2.5 }}>
+          <CallHistory calls={cur.row.calls} max={3} />
+        </Box>
         {due.length > 1 && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>+{due.length - 1} more reminder{due.length > 2 ? 's' : ''} after this</Typography>}
       </DialogContent>
       <DialogActions sx={{ flexDirection: 'column', gap: 1, p: 3, '& > :not(style) ~ :not(style)': { ml: 0 } }}>

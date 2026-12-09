@@ -13,6 +13,7 @@ import Typography from '@mui/material/Typography';
 import { useData } from '../data/DataContext';
 import type { ScootRow } from '../lib/analytics';
 import { postCall } from '../lib/api';
+import CallHistory from './CallHistory';
 import { REMIND_BEFORE_MIN, prepareReminders } from './CallReminder';
 
 /**
@@ -83,6 +84,7 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
       </DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
+          <CallHistory calls={party.calls} max={3} />
           {owner ? (
             <TextField select label="Marketing Executive" value={salesman} onChange={(e) => setSalesman(e.target.value)} required>
               {data.salesmen.map((c) => (
