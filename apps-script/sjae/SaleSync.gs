@@ -39,6 +39,9 @@ const SALE_SYNC = {
   // Scoot Sheet to fill. Used when this script is a separate project (script.new) instead of
   // a file inside the Scoot Sheet's own Apps Script. Inside the Scoot Sheet it is the same file anyway.
   TARGET_ID: '13un8IeQrGG-INrJOil93afeRT0ZfiyBEK17Uxt3uB0c', // SJAE Scoot Sheet
+  // Only these HNS "type" values are copied; every other row is skipped.
+  // Written WITHOUT the year digits, so one list fits both tabs (26GSTF, 26GSTS, 26GSTT, 26JOB and 25GST… in 25-26).
+  TYPES: ['GSTF', 'GSTS', 'GSTT', 'JOB'],
   EVERY_MINUTES: 30,
   DATE_FORMAT: 'dd/MM/yyyy',
 };
@@ -171,6 +174,11 @@ function saleSyncPair_(dst, p) {
     });
   });
 
+  const typeCol = ['type', 'Bill Type', 'Voucher Type'].map(saleSyncNorm_)
+    .map(function (n) { return sNorm.indexOf(n); }).filter(function (i) { return i >= 0; })[0];
+  const types = (SALE_SYNC.TYPES || []).map(function (t) { return saleSyncTypeKey_(t); });
+  if (types.length && typeCol === undefined) throw new Error('HNS "' + src.name + '" has no "type" column to filter on. Scoot Sheet left as it was');
+
   // ---- Scoot Sheet header (row 1): which columns to write ----
   const tLastCol = tSh.getLastColumn();
   const tHdr = tSh.getRange(1, 1, 1, tLastCol).getValues()[0];
@@ -205,13 +213,19 @@ function saleSyncPair_(dst, p) {
   plan.forEach(function (pl) { if (sCol[pl.key] >= 0) need[sCol[pl.key]] = true; });
   need[sCol['Date']] = true; need[sCol['Party Code']] = true;
   if (sCol['Item Name'] >= 0) need[sCol['Item Name']] = true;
+  if (types.length) need[typeCol] = true;
   const cols = src.columns(Object.keys(need).map(Number), firstData, nData); // ci -> array
 
   const out = [];
+  const skipped = {}; // type -> rows left out
   for (let i = 0; i < nData; i++) {
     const date = saleSyncDate_(cols[sCol['Date']][i]);
     const code = String(cols[sCol['Party Code']][i] == null ? '' : cols[sCol['Party Code']][i]).trim();
     if (!date || !code) continue; // blank / total rows
+    if (types.length) {
+      const ty = String(cols[typeCol][i] == null ? '' : cols[typeCol][i]).trim().toUpperCase();
+      if (types.indexOf(saleSyncTypeKey_(ty)) < 0) { skipped[ty || '(blank)'] = (skipped[ty || '(blank)'] || 0) + 1; continue; }
+    }
     out.push(plan.map(function (pl) {
       if (pl.key === 'Date') return date;
       if (sCol[pl.key] >= 0) {
@@ -222,7 +236,9 @@ function saleSyncPair_(dst, p) {
       return '';
     }));
   }
-  if (!out.length) throw new Error('HNS "' + src.name + '" has no rows with a date and party code. Scoot Sheet left as it was');
+  const skippedText = Object.keys(skipped).sort().map(function (k) { return k + ' ' + skipped[k]; }).join(', ');
+  if (!out.length) throw new Error('HNS "' + src.name + '" has no rows of type ' + (SALE_SYNC.TYPES || []).join('/') +
+    (skippedText ? ' (types found: ' + skippedText + ')' : '') + '. Scoot Sheet left as it was');
 
   // ---- write ----
   // sales-person columns that held a formula: remove the formula first (header stays as plain text)
@@ -246,7 +262,8 @@ function saleSyncPair_(dst, p) {
     .map(function (pl) { return '"' + tHdr[pl.col] + '"'; });
   return out.length + ' rows copied from "' + src.name + '" to "' + tSh.getName() + '" (read via ' + src.via + ')' +
     (salesCols.length ? '. Sales person from sales_exe -> ' + salesCols.join(', ') : '. No sales person column found in Scoot Sheet') +
-    (replacedFormulas.length ? ' (formula replaced)' : '');
+    (replacedFormulas.length ? ' (formula replaced)' : '') +
+    (types.length ? '. Types kept: ' + (SALE_SYNC.TYPES || []).join('/') + (skippedText ? ' — left out: ' + skippedText : '') : '');
 }
 
 /* ---------- HNS reader: Sheets API if added, else SpreadsheetApp ---------- */
@@ -337,6 +354,11 @@ function saleSyncDate_(v) {
   m = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
   if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
   return null;
+}
+
+// "26GSTF" / "25gstf" -> "GSTF" (year digits removed, so one list fits every year)
+function saleSyncTypeKey_(t) {
+  return String(t == null ? '' : t).trim().toUpperCase().replace(/^\d{2}/, '');
 }
 
 function saleSyncNorm_(s) {
