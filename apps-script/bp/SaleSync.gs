@@ -40,8 +40,8 @@ const SALE_SYNC = {
   // a file inside the Scoot Sheet's own Apps Script. Inside the Scoot Sheet it is the same file anyway.
   TARGET_ID: '1qHccZTrgJBvBW86v0CWgXXrpJVj1P4w8vvCofS95U0U', // BP Scoot Sheet
   // Only these HNS "type" values are copied; every other row is skipped.
-  // Written WITHOUT the year digits, so one list fits both tabs (26GST, 26GTSTC, 26GTE and 25GST… in 25-26).
-  TYPES: ['GST', 'GTSTC', 'GTE'],
+  // Written WITHOUT the year digits, so one list fits both tabs (26GST, 26GSTC, 26GTE and 25GST… in 25-26).
+  TYPES: ['GST', 'GSTC', 'GTE'],
   EVERY_MINUTES: 30,
   DATE_FORMAT: 'dd/MM/yyyy',
 };
