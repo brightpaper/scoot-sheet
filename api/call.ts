@@ -53,12 +53,20 @@ export default handler(async (req) => {
     throw new HttpError(400, `Contact number must be ${len} digits. It has ${contactNo.length}.`);
   }
 
+  // next call: "YYYY-MM-DD" or "YYYY-MM-DDTHH:mm" (IST) — the time is optional
   let next: string | null = null;
+  let nextMin: number | null = null; // minutes after midnight
   const nx = str(b.next);
   if (nx) {
-    const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(nx);
+    const m = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{2}))?$/.exec(nx);
     if (!m) throw new HttpError(400, 'Next call date is not valid.');
     next = iso(+m[1], +m[2], +m[3]);
+    if (m[4] !== undefined) {
+      const h = +m[4], mi = +m[5];
+      if (h > 23 || mi > 59) throw new HttpError(400, 'Next call time is not valid.');
+      nextMin = h * 60 + mi;
+      next += `T${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
+    }
   }
   const remark = str(b.remark);
   const contact = str(b.contact);
@@ -101,7 +109,11 @@ export default handler(async (req) => {
       'userEnteredValue,userEnteredFormat.numberFormat'));
   }
   if (next) {
-    requests.push(cell('next', { userEnteredValue: { numberValue: serial(+next.slice(0, 4), +next.slice(5, 7), +next.slice(8, 10)) }, userEnteredFormat: dateFmt },
+    // a date-time is the same day number plus the fraction of the day
+    const day = serial(+next.slice(0, 4), +next.slice(5, 7), +next.slice(8, 10));
+    const value = nextMin === null ? day : day + nextMin / 1440;
+    const fmt = nextMin === null ? dateFmt : { numberFormat: { type: 'DATE_TIME', pattern: 'dd/MM/yyyy HH:mm' } };
+    requests.push(cell('next', { userEnteredValue: { numberValue: value }, userEnteredFormat: fmt },
       'userEnteredValue,userEnteredFormat.numberFormat'));
   }
 

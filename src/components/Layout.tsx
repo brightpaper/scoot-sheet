@@ -29,6 +29,7 @@ import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
 import LightModeOutlined from '@mui/icons-material/LightModeOutlined';
 import Logout from '@mui/icons-material/Logout';
 import { useData } from '../data/DataContext';
+import CallReminder from './CallReminder';
 import { mk, mkLabel } from '../lib/format';
 
 const DRAWER = 240;
@@ -152,6 +153,7 @@ export default function Layout({ children, mode, toggleMode }: { children: React
         <Toolbar />
         {children}
       </Box>
+      <CallReminder />
     </Box>
   );
 }

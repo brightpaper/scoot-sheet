@@ -53,6 +53,7 @@ export interface CallRow {
   contact: string;
   contactNo: string;
   next: Date | null;
+  nextHasTime: boolean; // a time was given, so a reminder pops up before it
 }
 
 export interface ScootRow {
@@ -98,10 +99,13 @@ export function fyLabel(startKey: number): string {
 }
 
 
+/** "YYYY-MM-DD" or "YYYY-MM-DDTHH:mm" (local time) -> Date */
 export const parseISO = (s: string | null): Date | null => {
   if (!s) return null;
-  const [y, m, d] = s.split('-').map(Number);
-  return new Date(y, m - 1, d);
+  const [day, time] = s.split('T');
+  const [y, m, d] = day.split('-').map(Number);
+  const [hh, mm] = time ? time.split(':').map(Number) : [0, 0];
+  return new Date(y, m - 1, d, hh || 0, mm || 0);
 };
 
 export function toCallRow(c: ApiCall): CallRow {
@@ -109,7 +113,7 @@ export function toCallRow(c: ApiCall): CallRow {
   return {
     row: c.row, date, monthKey: date ? mk(date.getFullYear(), date.getMonth()) : null,
     party: c.party, code: c.code, coordinator: c.coordinator, remark: c.remark, outcome: c.outcome,
-    contact: c.contact, contactNo: c.contactNo, next: parseISO(c.next),
+    contact: c.contact, contactNo: c.contactNo, next: parseISO(c.next), nextHasTime: !!c.next && c.next.includes('T'),
   };
 }
 

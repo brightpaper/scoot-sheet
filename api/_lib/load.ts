@@ -66,7 +66,7 @@ const num = (v: unknown) => {
 /** dd/mm/yyyy (sheet format), yyyy-mm-dd, or a Sheets serial number -> yyyy-mm-dd */
 export function toISO(v: unknown): string | null {
   if (typeof v === 'number' && v > 20000 && v < 80000) {
-    const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000);
+    const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(v + 1e-9) * 86400000); // floor: a time of day must not move the date
     return d.toISOString().slice(0, 10);
   }
   const s = str(v);
@@ -75,6 +75,32 @@ export function toISO(v: unknown): string | null {
   m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
   if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
   return null;
+}
+
+/**
+ * Like toISO, but keeps a time if the cell has one: "YYYY-MM-DD" or "YYYY-MM-DDTHH:mm".
+ * Reads "10/12/2026 16:00", "10/12/2026 4:00 PM", "2026-12-10 16:00:00" or a serial number.
+ */
+export function toISODateTime(v: unknown): string | null {
+  const day = toISO(v);
+  if (!day) return null;
+  let h = -1, mi = 0;
+  if (typeof v === 'number') {
+    const frac = v - Math.floor(v);
+    const mins = Math.round(frac * 1440);
+    if (mins > 0 && mins < 1440) { h = Math.floor(mins / 60); mi = mins % 60; }
+  } else {
+    const m = /\s(\d{1,2}):(\d{2})(?::\d{2})?\s*([AaPp][Mm])?/.exec(str(v));
+    if (m) {
+      h = +m[1]; mi = +m[2];
+      const ap = (m[3] || '').toUpperCase();
+      if (ap === 'PM' && h < 12) h += 12;
+      if (ap === 'AM' && h === 12) h = 0;
+      if (h === 0 && mi === 0 && !ap) h = -1; // "00:00:00" = no time given
+    }
+  }
+  if (h < 0 || h > 23) return day;
+  return `${day}T${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
 }
 
 /** Find columns by header text (owner's rule: never rely on fixed letters). */
@@ -173,7 +199,7 @@ function parse(ly: unknown[][], cy: unknown[][], code: unknown[][], calls: unkno
       const call: Call = {
         row: i + 1, date: toISO(r[c.date]), party: str(r[c.party]), code: str(r[c.code]),
         coordinator: str(r[c.salesman]).toUpperCase(), remark: str(r[c.remark]), outcome: str(r[c.outcome]),
-        contact: str(r[c.contact]), contactNo: str(r[c.contactNo]), next: c.next >= 0 ? toISO(r[c.next]) : null,
+        contact: str(r[c.contact]), contactNo: str(r[c.contactNo]), next: c.next >= 0 ? toISODateTime(r[c.next]) : null,
       };
       if (call.party || call.code) callRows.push(call);
     }

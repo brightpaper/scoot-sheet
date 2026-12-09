@@ -34,6 +34,13 @@ export const mkYear = (k: number) => Math.floor(k / 12);
 export const mkMonth = (k: number) => k % 12;
 export const mkLabel = (k: number) => `${MONTHS_SHORT[mkMonth(k)]}-${String(mkYear(k)).slice(2)}`;
 
+/** dd/mm/yyyy, plus " 4:00 PM" when a time is given */
+export function fmtDateTime(d: Date | null, withTime: boolean): string {
+  if (!d) return '';
+  if (!withTime) return fmtDate(d);
+  return `${fmtDate(d)} ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true })}`;
+}
+
 export function fmtDate(d: Date | null): string {
   if (!d) return '';
   const dd = String(d.getDate()).padStart(2, '0');

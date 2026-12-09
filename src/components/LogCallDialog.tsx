@@ -13,6 +13,7 @@ import Typography from '@mui/material/Typography';
 import { useData } from '../data/DataContext';
 import type { ScootRow } from '../lib/analytics';
 import { postCall } from '../lib/api';
+import { REMIND_BEFORE_MIN, prepareReminders } from './CallReminder';
 
 /**
  * Call form — same fields and rules as the Apps Script dialog (submitCallLog):
@@ -27,6 +28,7 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
   const [contact, setContact] = useState('');
   const [contactNo, setContactNo] = useState('');
   const [next, setNext] = useState('');
+  const [nextTime, setNextTime] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -44,6 +46,7 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
       setContact(lastWith('contact') || party.owner || '');
       setContactNo(digits10(lastWith('contactNo') || party.mobile || ''));
       setNext('');
+      setNextTime('');
       setErr(null);
     }
   }, [open, party, data, owner]);
@@ -56,8 +59,11 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
   const submit = async () => {
     setBusy(true);
     setErr(null);
+    // a time means a reminder: ask for notification + sound permission now, while the click counts
+    if (next && nextTime) prepareReminders();
     try {
-      const r = await postCall({ company: companyId, code: party.code, outcome, remark, contact, contactNo, next, salesman: owner ? salesman : undefined });
+      const nextVal = next ? (nextTime ? `${next}T${nextTime}` : next) : '';
+      const r = await postCall({ company: companyId, code: party.code, outcome, remark, contact, contactNo, next: nextVal, salesman: owner ? salesman : undefined });
       if (owner) localStorage.setItem('salesman', salesman);
       addLocalCall(r.call);
       onSaved?.(r.msg);
@@ -102,7 +108,17 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
               error={!phoneOk} helperText={phoneOk ? '10 digits (+91 is removed)' : 'Must be 10 digits'} slotProps={{ htmlInput: { inputMode: 'tel' } }}
             />
           </Stack>
-          <TextField label="Next call on" type="date" value={next} onChange={(e) => setNext(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} helperText="Optional reminder date" />
+          <Stack direction="row" spacing={2}>
+            <TextField
+              label="Next call on" type="date" value={next} onChange={(e) => setNext(e.target.value)} fullWidth
+              slotProps={{ inputLabel: { shrink: true } }} helperText="Optional"
+            />
+            <TextField
+              label="Time" type="time" value={nextTime} onChange={(e) => setNextTime(e.target.value)} fullWidth disabled={!next}
+              slotProps={{ inputLabel: { shrink: true }, htmlInput: { step: 300 } }}
+              helperText={next && nextTime ? `Reminder pops up ${REMIND_BEFORE_MIN} min before` : 'Optional · gives a reminder'}
+            />
+          </Stack>
           {err && <Alert severity="error">{err}</Alert>}
         </Stack>
       </DialogContent>

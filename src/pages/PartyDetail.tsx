@@ -31,7 +31,7 @@ import { useData } from '../data/DataContext';
 import { fyLabel, growthPct, monthlyTotals, parseISO } from '../lib/analytics';
 import { fetchBills, type ApiBill } from '../lib/api';
 import { cleanMobile, followUp } from '../lib/followup';
-import { MONTHS_SHORT, fmtDate, fmtINR, fmtINRShort, fmtKg, fmtMT, mkLabel, mkMonth } from '../lib/format';
+import { MONTHS_SHORT, fmtDate, fmtDateTime, fmtINR, fmtINRShort, fmtKg, fmtMT, mkLabel, mkMonth } from '../lib/format';
 import { VIZ } from '../theme';
 import { ChartCard } from './Dashboard';
 
@@ -316,7 +316,7 @@ export default function PartyDetail() {
                       {c.remark && <Typography variant="body2">{c.remark}</Typography>}
                       <Typography variant="caption" color="text.secondary">
                         {[c.coordinator, c.contact, c.contactNo].filter(Boolean).join(' · ')}
-                        {c.next ? ` · next call ${fmtDate(c.next)}` : ''}
+                        {c.next ? ` · next call ${fmtDateTime(c.next, c.nextHasTime)}` : ''}
                       </Typography>
                     </Box>
                   </Box>

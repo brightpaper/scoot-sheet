@@ -16,7 +16,7 @@ import KpiTile from '../components/KpiTile';
 import StatusChip from '../components/StatusChip';
 import { useData } from '../data/DataContext';
 import type { CallRow, ScootRow } from '../lib/analytics';
-import { fmtDate, fmtKg, mkLabel, mkMonth, mkYear } from '../lib/format';
+import { fmtDate, fmtDateTime, fmtKg, mkLabel, mkMonth, mkYear } from '../lib/format';
 import { VIZ } from '../theme';
 import { ChartCard } from './Dashboard';
 
@@ -29,7 +29,7 @@ const callCols: GridColDef<CallRow & { id: number }>[] = [
   { field: 'remark', headerName: 'Remark', flex: 1, minWidth: 180 },
   { field: 'contact', headerName: 'Contact Person', width: 140 },
   { field: 'contactNo', headerName: 'Contact No.', width: 120 },
-  { field: 'next', headerName: 'Next Call', width: 105, type: 'date', valueFormatter: (v: Date | null) => fmtDate(v) },
+  { field: 'next', headerName: 'Next Call', width: 160, type: 'dateTime', valueFormatter: (v: Date | null, r) => fmtDateTime(v, r.nextHasTime) },
 ];
 
 export default function CallLog() {
