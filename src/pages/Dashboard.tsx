@@ -87,7 +87,9 @@ export default function Dashboard() {
     return {
       cy, ly, statusCounts, atRisk, activeLast3, topGap, salesmen, priority,
       cyAmt: sum('cyFytdAmt'), lyAmt: sum('lyFytdAmt'), cyQty: sum('cyFytdQty'), lyQty: sum('lyFytdQty'),
-      gap: sum('gapKg'), calls: sum('callsThisMonth'), calledParties: filteredRows.filter((r) => r.callsThisMonth > 0).length,
+      // company level: same month last year vs the average month of the last 3 (ups and downs both count)
+      lyMonthQty: filteredRows.reduce((a, r) => a + r.lyMonth.qty, 0), avg3: sum('avg3Qty'),
+      calls: sum('callsThisMonth'), calledParties: filteredRows.filter((r) => r.callsThisMonth > 0).length,
     };
   }, [model, filteredRows, refMonth]);
 
@@ -119,7 +121,12 @@ export default function Dashboard() {
           <KpiTile color="error" icon={<WarningAmberRounded />} label="No order / down" value={String(d.atRisk.length)} sub="need a call first · click to see" onClick={() => navigate('/scoot?kind=red')} hint="Open the no order / down parties in the Scoot Sheet" />
         </Grid>
         <Grid size={{ xs: 6, md: 4, xl: 2 }}>
-          <KpiTile color="warning" icon={<TrendingDown />} label="Monthly gap" value={fmtMT(d.gap)} sub={`vs ${mkLabel(refMonth - 12)}`} />
+          <KpiTile
+            color={d.lyMonthQty - d.avg3 > 0 ? 'warning' : 'success'} icon={<TrendingDown />}
+            label={d.lyMonthQty - d.avg3 > 0 ? 'Monthly gap' : 'Ahead of last year'}
+            value={d.lyMonthQty - d.avg3 > 0 ? fmtMT(d.lyMonthQty - d.avg3) : `+${fmtMT(d.avg3 - d.lyMonthQty)}`}
+            sub={`${mkLabel(refMonth - 12)} ${fmtMT(d.lyMonthQty)} − avg ${fmtMT(d.avg3)} (${mkLabel(refMonth - 3)}–${mkLabel(refMonth - 1)})`}
+          />
         </Grid>
         <Grid size={{ xs: 6, md: 4, xl: 2 }}>
           <KpiTile color="info" icon={<PhoneInTalkOutlined />} label={`Calls · ${mkLabel(refMonth)}`} value={String(d.calls)} sub={`${d.calledParties} parties called`} />
