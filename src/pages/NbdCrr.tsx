@@ -5,6 +5,7 @@ import Card from '@mui/material/Card';
 import CardActionArea from '@mui/material/CardActionArea';
 import CardContent from '@mui/material/CardContent';
 import Stack from '@mui/material/Stack';
+import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
@@ -14,13 +15,35 @@ import FilterBar from '../components/FilterBar';
 import PageHeader from '../components/PageHeader';
 import { useData } from '../data/DataContext';
 import type { ScootRow } from '../lib/analytics';
-import { mkLabel } from '../lib/format';
+import { fmtDate, fmtKg, mkLabel } from '../lib/format';
+
+/** Date of the last bill when it falls in the last order month, else just that month. */
+const lastWhen = (r: ScootRow) => {
+  if (r.lastBuyMonth === null) return '–';
+  const d = r.lastOrderDate;
+  return d && d.getFullYear() * 12 + d.getMonth() === r.lastBuyMonth ? fmtDate(d) : mkLabel(r.lastBuyMonth);
+};
 
 const columns: GridColDef<ScootRow>[] = [
-  { field: 'name', headerName: 'Party', flex: 2, minWidth: 260 },
-  { field: 'code', headerName: 'Code', width: 110 },
-  { field: 'city', headerName: 'City', flex: 1, minWidth: 130 },
-  { field: 'coordinator', headerName: 'Marketing Executive', flex: 1, minWidth: 170 },
+  { field: 'name', headerName: 'Party', flex: 1.4, minWidth: 240 },
+  { field: 'code', headerName: 'Code', width: 90 },
+  { field: 'city', headerName: 'City', width: 110 },
+  { field: 'coordinator', headerName: 'Marketing Executive', width: 160 },
+  {
+    field: 'lastBuyMonth', headerName: 'Last order', width: 115,
+    valueGetter: (_v, r) => (r.lastOrderDate && r.lastBuyMonth !== null ? r.lastOrderDate.getTime() : r.lastBuyMonth ?? 0),
+    renderCell: (p) => lastWhen(p.row),
+  },
+  { field: 'lastBuyQty', headerName: 'Qty that month', type: 'number', width: 130, valueFormatter: (v: number) => (v ? fmtKg(v) : '–') },
+  {
+    field: 'lastBuyItems', headerName: 'What they ordered', flex: 2, minWidth: 280,
+    valueGetter: (_v, r) => r.lastBuyItems.join(', '),
+    renderCell: (p) => (
+      <Tooltip title={<Box sx={{ whiteSpace: 'pre-line' }}>{p.row.lastBuyItems.join(String.fromCharCode(10))}</Box>}>
+        <span>{p.row.lastBuyItems.join(', ') || '–'}</span>
+      </Tooltip>
+    ),
+  },
 ];
 
 /**
@@ -56,6 +79,14 @@ export default function NbdCrr() {
                   <Typography variant="body2" color="text.secondary" noWrap>
                     {[r.code, r.city, r.coordinator].filter(Boolean).join(' · ')}
                   </Typography>
+                  <Typography variant="body2" sx={{ mt: 0.75 }}>
+                    Last order: <b>{lastWhen(r)}</b>{r.lastBuyQty ? ` · ${fmtKg(r.lastBuyQty)}` : ''}
+                  </Typography>
+                  {r.lastBuyItems.length > 0 && (
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                      {r.lastBuyItems.join(', ')}
+                    </Typography>
+                  )}
                 </CardContent>
               </CardActionArea>
             </Card>
