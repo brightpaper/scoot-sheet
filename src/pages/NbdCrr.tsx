@@ -1,8 +1,6 @@
 import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
-import CardActionArea from '@mui/material/CardActionArea';
 import CardContent from '@mui/material/CardContent';
 import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
@@ -47,16 +45,14 @@ const columns: GridColDef<ScootRow>[] = [
 ];
 
 /**
- * NBD of CRR: parties that bought before but have no order in the same 3 months
- * the average uses (Dec -> Sep, Oct, Nov). Only the list of parties.
+ * NBD of CRR: parties that stopped exactly 3 months ago (Dec -> last order in Aug,
+ * nothing in Sep, Oct, Nov). View only: rows do nothing on click.
  */
 export default function NbdCrr() {
   const { model, filteredRows, refMonth } = useData();
   const t = useTheme();
   const phone = !useMediaQuery(t.breakpoints.up('md'));
-  const navigate = useNavigate();
   const rows = useMemo(() => filteredRows.filter((r) => r.nbd).sort((a, b) => a.name.localeCompare(b.name)), [filteredRows]);
-  const open = (code: string) => navigate(`/party/${encodeURIComponent(code)}`);
 
   if (!model) return null;
 
@@ -64,7 +60,7 @@ export default function NbdCrr() {
     <Box>
       <PageHeader
         title="NBD of CRR"
-        subtitle={<>No order in {mkLabel(refMonth - 3)} – {mkLabel(refMonth - 1)} · {rows.length} parties</>}
+        subtitle={<>Last order in {mkLabel(refMonth - 4)}, none in {mkLabel(refMonth - 3)} – {mkLabel(refMonth - 1)} · {rows.length} parties</>}
       />
       <DataWarning />
       <FilterBar />
@@ -73,7 +69,6 @@ export default function NbdCrr() {
         <Stack spacing={1}>
           {rows.map((r) => (
             <Card key={r.code} variant="outlined">
-              <CardActionArea onClick={() => open(r.code)}>
                 <CardContent sx={{ py: 1.25, '&:last-child': { pb: 1.25 } }}>
                   <Typography variant="body1" sx={{ fontWeight: 500 }} noWrap>{r.name}</Typography>
                   <Typography variant="body2" color="text.secondary" noWrap>
@@ -88,7 +83,6 @@ export default function NbdCrr() {
                     </Typography>
                   )}
                 </CardContent>
-              </CardActionArea>
             </Card>
           ))}
           {!rows.length && <Typography color="text.secondary" sx={{ py: 4, textAlign: 'center' }}>No parties.</Typography>}
@@ -101,10 +95,8 @@ export default function NbdCrr() {
               columns={columns}
               showToolbar
               disableRowSelectionOnClick
-              onRowClick={(p) => open(String(p.id))}
               slotProps={{ toolbar: { csvOptions: { fileName: `nbd-of-crr-${mkLabel(refMonth)}`, utf8WithBom: true } } }}
               localeText={{ noRowsLabel: 'No parties.' }}
-              sx={{ '& .MuiDataGrid-row': { cursor: 'pointer' } }}
             />
           </Box>
         </Card>

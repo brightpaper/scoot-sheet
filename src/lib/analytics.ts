@@ -85,7 +85,7 @@ export interface ScootRow {
   cyFytdAmt: number;
   lyFytdQty: number;
   lyFytdAmt: number;
-  /** NBD of CRR: bought before, but no order in the 3 months before refMonth (the avg-3 months) */
+  /** NBD of CRR: last order exactly 4 months back (Dec -> Aug), then nothing in Sep, Oct, Nov or Dec */
   nbd: boolean;
   lastBuyMonth: number | null; // newest month (<= refMonth) with a sale
   lastBuyQty: number; // KG in that month
@@ -175,13 +175,11 @@ export function buildModel(data: ApiData, refMonth: number): Model {
       cyQ += c.qty; cyA += c.amount; lyQ += l.qty; lyA += l.amount;
     }
 
-    // NBD of CRR: the same 3 months as the average (Dec -> Sep, Oct, Nov) have no order,
-    // but the party did buy before them. Moves with the month picker.
-    let boughtBefore = false;
+    // NBD of CRR: stopped exactly 3 months ago. For Dec: last order in Aug, none in Sep, Oct, Nov.
+    // A bill this month moves lastBuyMonth, so the party drops off. Moves with the month picker.
     let lastBuyMonth: number | null = null;
     for (const [k, v] of pm) {
       if (!(v.qty > 0) || k > refMonth) continue;
-      if (k < refMonth - 3) boughtBefore = true;
       if (lastBuyMonth === null || k > lastBuyMonth) lastBuyMonth = k;
     }
     const lastBuyItems = lastBuyMonth === null ? []
@@ -231,7 +229,7 @@ export function buildModel(data: ApiData, refMonth: number): Model {
       cyFytdAmt: cyA,
       lyFytdQty: lyQ,
       lyFytdAmt: lyA,
-      nbd: boughtBefore && q.every((x) => x <= 0),
+      nbd: lastBuyMonth === refMonth - 4,
       lastBuyMonth,
       lastBuyQty: lastBuyMonth === null ? 0 : get(lastBuyMonth).qty,
       lastBuyItems,
