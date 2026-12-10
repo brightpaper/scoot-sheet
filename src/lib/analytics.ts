@@ -85,11 +85,8 @@ export interface ScootRow {
   cyFytdAmt: number;
   lyFytdQty: number;
   lyFytdAmt: number;
-  /** NBD of CRR: bought before, but nothing in the 3 months before refMonth nor in refMonth itself */
+  /** NBD of CRR: bought before, but no order in the 3 months before refMonth (the avg-3 months) */
   nbd: boolean;
-  lastBuyMonth: number | null; // newest month (<= refMonth) with a sale
-  lastBuyQty: number;
-  avgBeforeStop: number; // average KG a month over the 12 months up to lastBuyMonth
 }
 
 /** Indian financial year Apr–Mar: month key of its April */
@@ -175,12 +172,10 @@ export function buildModel(data: ApiData, refMonth: number): Model {
       cyQ += c.qty; cyA += c.amount; lyQ += l.qty; lyA += l.amount;
     }
 
-    // NBD of CRR: months refMonth-3 .. refMonth have no sale. One bill in any of them removes
-    // the party; the list moves with the month picker.
-    let lastBuyMonth: number | null = null;
-    for (const [k, v] of pm) if (k <= refMonth && v.qty > 0 && (lastBuyMonth === null || k > lastBuyMonth)) lastBuyMonth = k;
-    let before = 0;
-    if (lastBuyMonth !== null) for (let k = lastBuyMonth - 11; k <= lastBuyMonth; k++) before += Math.max(0, get(k).qty);
+    // NBD of CRR: the same 3 months as the average (Dec -> Sep, Oct, Nov) have no order,
+    // but the party did buy before them. Moves with the month picker.
+    let boughtBefore = false;
+    for (const [k, v] of pm) if (k < refMonth - 3 && v.qty > 0) { boughtBefore = true; break; }
 
     const lyItems: string[] = [];
     const cyItems: string[] = [];
@@ -226,10 +221,7 @@ export function buildModel(data: ApiData, refMonth: number): Model {
       cyFytdAmt: cyA,
       lyFytdQty: lyQ,
       lyFytdAmt: lyA,
-      nbd: lastBuyMonth !== null && lastBuyMonth < refMonth - 3,
-      lastBuyMonth,
-      lastBuyQty: lastBuyMonth !== null ? get(lastBuyMonth).qty : 0,
-      avgBeforeStop: Math.round(before / 12),
+      nbd: boughtBefore && q.every((x) => x <= 0),
     });
   }
 
