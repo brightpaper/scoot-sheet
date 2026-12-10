@@ -24,6 +24,7 @@ import MenuIcon from '@mui/icons-material/Menu';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import ListAltIcon from '@mui/icons-material/ListAlt';
 import PhoneIcon from '@mui/icons-material/Phone';
+import PersonOffOutlined from '@mui/icons-material/PersonOffOutlined';
 import Refresh from '@mui/icons-material/Refresh';
 import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
 import LightModeOutlined from '@mui/icons-material/LightModeOutlined';
@@ -36,6 +37,7 @@ const DRAWER = 240;
 const NAV = [
   { to: '/', label: 'Dashboard', icon: <DashboardIcon /> },
   { to: '/scoot', label: 'Scoot Sheet', icon: <ListAltIcon /> },
+  { to: '/nbd', label: 'NBD of CRR', icon: <PersonOffOutlined /> },
   { to: '/calls', label: 'Call Log', icon: <PhoneIcon /> },
 ];
 

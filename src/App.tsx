@@ -11,6 +11,7 @@ import { DataProvider, useData } from './data/DataContext';
 import CallLog from './pages/CallLog';
 import Dashboard from './pages/Dashboard';
 import PartyDetail from './pages/PartyDetail';
+import NbdCrr from './pages/NbdCrr';
 import ScootSheet from './pages/ScootSheet';
 import SignIn from './pages/SignIn';
 import { makeTheme } from './theme';
@@ -43,6 +44,7 @@ function Pages() {
       <Route path="/scoot" element={<ScootSheet />} />
       <Route path="/party/:code" element={<PartyDetail />} />
       <Route path="/calls" element={<CallLog />} />
+      <Route path="/nbd" element={<NbdCrr />} />
     </Routes>
   );
 }
