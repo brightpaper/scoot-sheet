@@ -14,8 +14,10 @@
    deleted, so the FMS steps keep working.
 
    "Firm Name" is filled only if the header row has a column with that
-   name (insert it yourself where you want it). Without it, a party is
-   matched by Code + Party name to avoid adding it twice.
+   name (insert it yourself where you want it). Rows added before that
+   column existed get their firm filled in on the next run (matched by
+   Code + Party name against each firm's Code tab). Without the column, a
+   party is matched by Code + Party name to avoid adding it twice.
 
    Setup (one time, in the FMS sheet: Extensions > Apps Script):
    1. Paste this file. Services (+) > add "Google Sheets API".
@@ -62,7 +64,7 @@ function nbdPushNow() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) { Logger.log('Another run is still going, skipped.'); return; }
   try {
-    const fms = nbdFms_();
+    const fms = nbdFms_(nbdFirmOf_());
     const today = new Date();
     const target = today.getFullYear() * 12 + today.getMonth() - NBD_PUSH.MONTHS_BACK;
     const log = [];
@@ -81,6 +83,7 @@ function nbdPushNow() {
     });
 
     fms.append(add, today);
+    if (fms.firmsFilled) log.push('Firm Name filled in ' + fms.firmsFilled + ' older rows');
     log.push('Added ' + add.length + ' rows to ' + NBD_PUSH.FMS_TAB +
       (fms.hasFirmCol ? '' : '  (no "Firm Name" column in row ' + NBD_PUSH.HEADER_ROW + ', firm not written)'));
     Logger.log(log.join('\n'));
@@ -187,7 +190,28 @@ function nbdMaster_(f) {
 
 /* ---------- FMS tab ---------- */
 
-function nbdFms_() {
+/** Code + party name -> firm, from each firm's Code tab and sale tabs (for rows added before Firm Name existed). */
+function nbdFirmOf_() {
+  const norm = function (x) { return String(x == null ? '' : x).trim().toUpperCase().replace(/\s+/g, ' '); };
+  const byCode = {};
+  const byPair = {};
+  NBD_PUSH.FIRMS.forEach(function (f) {
+    const m = nbdMaster_(f);
+    Object.keys(m).forEach(function (code) {
+      (byCode[code] = byCode[code] || []).push(f.name);
+      byPair[code + '|' + norm(m[code].party)] = f.name;
+    });
+  });
+  return function (code, party) {
+    code = String(code == null ? '' : code).trim();
+    const hit = byPair[code + '|' + norm(party)];
+    if (hit) return hit;
+    const firms = byCode[code] || [];
+    return firms.length === 1 ? firms[0] : '';
+  };
+}
+
+function nbdFms_(firmOf) {
   const sh = SpreadsheetApp.openById(NBD_PUSH.FMS_ID).getSheetByName(NBD_PUSH.FMS_TAB);
   if (!sh) throw new Error('tab "' + NBD_PUSH.FMS_TAB + '" not found');
   const hr = NBD_PUSH.HEADER_ROW;
@@ -206,14 +230,22 @@ function nbdFms_() {
   const key = function (firm, code, party) {
     return c.firm >= 0 ? firm + '|' + String(code).trim() : String(code).trim() + '|' + String(party).trim().toUpperCase();
   };
+  let firmsFilled = 0;
   data.forEach(function (r, i) {
     if (r[c.ts] === '' && r[c.code] === '' && r[c.party] === '') return;
     lastFilled = hr + 1 + i;
-    seen[key(c.firm >= 0 ? String(r[c.firm]).trim() : '', r[c.code], r[c.party])] = true;
+    let firm = c.firm >= 0 ? String(r[c.firm]).trim() : '';
+    // a row added before the Firm Name column existed: work out its firm once and write it
+    if (c.firm >= 0 && !firm && firmOf) {
+      firm = firmOf(r[c.code], r[c.party]);
+      if (firm) { sh.getRange(hr + 1 + i, c.firm + 1).setValue(firm); firmsFilled++; }
+    }
+    seen[key(firm, r[c.code], r[c.party])] = true;
   });
 
   return {
     hasFirmCol: c.firm >= 0,
+    firmsFilled: firmsFilled,
     count: Object.keys(seen).length,
     nextRow: lastFilled + 1,
     has: function (firm, code, party) { return !!seen[key(firm, code, party)]; },
