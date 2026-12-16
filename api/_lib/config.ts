@@ -28,6 +28,17 @@ const OWNERS = [
   'mis1@brightpaper.co.in',
 ];
 
+/**
+ * Company Master: the list of active parties for BOTH companies, with the Marketing
+ * Executive ("Sales Exe"). A party shows in a company when it has a bill there; with no
+ * bill anywhere it goes to SJAE if its name has "(SJAE)", else to Bright Paper.
+ * The robot account needs Viewer access to this sheet.
+ */
+export const MASTER = {
+  spreadsheetId: process.env.MASTER_SHEET_ID || '1GYKEySqTUHxSF2b31kLr4L0YNYBlOJsFXQagnFYXx4U',
+  gid: process.env.MASTER_GID || '1845261624',
+};
+
 export const COMPANIES: CompanyServerConfig[] = [
   {
     id: 'bp',

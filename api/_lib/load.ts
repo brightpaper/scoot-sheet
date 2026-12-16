@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { CompanyServerConfig } from './config.js';
+import { COMPANIES, MASTER, type CompanyServerConfig } from './config.js';
 import { batchGet, rangeOf, tabByGid } from './google.js';
 
 /* ---------- Types ---------- */
@@ -51,6 +51,18 @@ export interface CompanyData {
   calls: Call[];
   duplicatesRemoved: number;
   loadedAt: string;
+  /** true: parties are the Company Master's (only those count); false: the old Code tab */
+  fromMaster: boolean;
+}
+
+/** One row of the Company Master tab (both companies in one list). */
+export interface MasterRow {
+  code: string;
+  name: string;
+  owner: string; // "Group"
+  area: string;
+  exec: string; // "Sales Exe" = Marketing Executive
+  mobile: string;
 }
 
 /* ---------- Helpers ---------- */
@@ -126,6 +138,10 @@ const CODE_COLS = {
   code: ['Code', 'Party Code'], name: ['Party', 'Party Name'], owner: ['Owner Name', 'Owner'],
   coordinator: ['SalesP', 'Sales Person', 'Sales Co-ordinator', 'Sales Coordinator', 'Marketing Executive'],
   city: ['City'], area: ['Area'], state: ['State'], gst: ['GST No', 'GST'], mobile: ['Mobile', 'Mobile No'],
+};
+const MASTER_COLS = {
+  code: ['Party Code', 'Code'], name: ['Party Name', 'Party'], owner: ['Group', 'Owner Name', 'Owner'], area: ['Area'],
+  exec: ['Sales Exe', 'Sales Executive', 'Marketing Executive'], mobile: ['Mobile', 'Mobile No'],
 };
 export const CALL_COLS = {
   date: ['Date'], party: ['Party Name'], code: ['Party Code'], salesman: ['Sales Co-ordinator', 'Sales Coordinator', 'Marketing Executive', 'Salesman'],
@@ -204,7 +220,54 @@ function parse(ly: unknown[][], cy: unknown[][], code: unknown[][], calls: unkno
       if (call.party || call.code) callRows.push(call);
     }
   }
-  return { sales, parties, calls: callRows, duplicatesRemoved, loadedAt: new Date().toISOString() };
+  return { sales, parties, calls: callRows, duplicatesRemoved, loadedAt: new Date().toISOString(), fromMaster: false };
+}
+
+function toMaster(rows: unknown[][]): MasterRow[] {
+  if (!rows.length) return [];
+  const c = headerIndex(rows[0], MASTER_COLS);
+  if (c.code < 0) throw new Error('Company Master: "Party Code" header not found');
+  const out: MasterRow[] = [];
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    const g = (k: keyof typeof MASTER_COLS) => (c[k] >= 0 ? str(r[c[k]]) : '');
+    if (g('code')) out.push({ code: g('code'), name: g('name'), owner: g('owner'), area: g('area'), exec: g('exec').toUpperCase(), mobile: g('mobile') });
+  }
+  return out;
+}
+
+/** At least one valid 10-digit mobile in the cell (Sheets can turn "98..,93.." into one big number). */
+const hasMobile = (s: string) => s.split(/[/,;|&\n]+|\bor\b/i).some((part) => {
+  let d = part.replace(/\D/g, '');
+  if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+  else if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  return /^[6-9]\d{9}$/.test(d);
+});
+
+/**
+ * The parties of one company, from the Company Master: a party belongs here when it has a
+ * bill here, or has no bill in either company and its name says so ("(SJAE)" -> SJAE, else
+ * Bright Paper). Marketing Executive is the master's "Sales Exe" only (blank stays blank);
+ * City / GST / State and a missing owner, area or broken mobile come from the old Code tab.
+ */
+export function partiesFromMaster(companyId: string, master: MasterRow[], codeTab: Party[], hereCodes: Set<string>, otherCodes: Set<string>): Party[] {
+  const old = new Map(codeTab.filter((p) => p.code).map((p) => [p.code, p]));
+  const seen = new Set<string>();
+  const out: Party[] = [];
+  for (const m of master) {
+    if (seen.has(m.code)) continue;
+    const sjaeName = /\(\s*SJAE\s*\)/i.test(m.name);
+    const mine = hereCodes.has(m.code) || (!otherCodes.has(m.code) && (sjaeName ? companyId === 'sjae' : companyId === 'bp'));
+    if (!mine) continue;
+    seen.add(m.code);
+    const o = old.get(m.code);
+    out.push({
+      code: m.code, name: m.name || o?.name || m.code, owner: m.owner || o?.owner || '', coordinator: m.exec,
+      city: o?.city || '', area: m.area || o?.area || '', state: o?.state || '', gst: o?.gst || '',
+      mobile: hasMobile(m.mobile) || !o?.mobile ? m.mobile : o.mobile,
+    });
+  }
+  return out;
 }
 
 /* ---------- Dev-only CSV source (no sheet access needed) ---------- */
@@ -233,9 +296,11 @@ function readCsv(file: string): unknown[][] {
 /* ---------- Cache + entry point ---------- */
 
 const cache = new Map<string, { at: number; data: CompanyData }>();
+let masterCache: { at: number; rows: MasterRow[] } | null = null;
 const TTL = 60_000; // 60 s, like the 45 s list cache in Code.gs
 
-export async function loadCompany(c: CompanyServerConfig, fresh = false): Promise<CompanyData> {
+/** One company's own sheet: sales, Code tab, call log. */
+async function loadRaw(c: CompanyServerConfig, fresh = false): Promise<CompanyData> {
   const hit = cache.get(c.id);
   if (!fresh && hit && Date.now() - hit.at < TTL) return hit.data;
 
@@ -259,6 +324,42 @@ export async function loadCompany(c: CompanyServerConfig, fresh = false): Promis
   }
   cache.set(c.id, { at: Date.now(), data });
   return data;
+}
+
+/** The Company Master tab (shared by both companies). Empty when it can't be read. */
+async function loadMaster(fresh = false): Promise<MasterRow[]> {
+  if (!fresh && masterCache && Date.now() - masterCache.at < TTL) return masterCache.rows;
+  let rows: MasterRow[] = [];
+  try {
+    const devDir = !process.env.VERCEL && process.env.DEV_DATA_DIR;
+    if (devDir) {
+      const f = path.join(devDir, 'master.csv');
+      rows = fs.existsSync(f) ? toMaster(readCsv(f)) : [];
+    } else {
+      const t = await tabByGid(MASTER.spreadsheetId, MASTER.gid, fresh);
+      const [vals] = await batchGet(MASTER.spreadsheetId, [rangeOf(t.title)]);
+      rows = toMaster(vals);
+    }
+  } catch (e) {
+    // keep the app working on the old Code tab rather than failing every page
+    console.error('Company Master could not be read, using the Code tab:', e);
+  }
+  masterCache = { at: Date.now(), rows };
+  return rows;
+}
+
+export async function loadCompany(c: CompanyServerConfig, fresh = false): Promise<CompanyData> {
+  const other = COMPANIES.find((x) => x.id !== c.id);
+  const [raw, master, otherRaw] = await Promise.all([
+    loadRaw(c, fresh),
+    loadMaster(fresh),
+    other ? loadRaw(other).catch(() => null) : Promise.resolve(null),
+  ]);
+  if (!master.length) return raw;
+  const here = new Set(raw.sales.map((s) => s.code));
+  const there = new Set((otherRaw?.sales ?? []).map((s) => s.code));
+  // same calls array as the cache, so addCachedCall() still shows a new call at once
+  return { ...raw, parties: partiesFromMaster(c.id, master, raw.parties, here, there), fromMaster: true };
 }
 
 /** After a call is written, add it to the cached copy so the next read shows it at once. */

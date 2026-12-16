@@ -30,12 +30,13 @@ export function scopeFor(u: WebUser, d: CompanyData): Scoped {
   const lastName = new Map<string, string>();
   for (const s of d.sales) lastName.set(s.code, s.party);
 
-  const all = new Set<string>([...master.keys(), ...lastName.keys()]);
+  // Company Master = the active parties: only those count. Old Code tab: also bill-only codes.
+  const all = new Set<string>(d.fromMaster ? master.keys() : [...master.keys(), ...lastName.keys()]);
   const codes = new Set<string>();
   const names = new Set<string>();
   for (const code of all) {
     const name = master.get(code)?.name || lastName.get(code) || code;
-    const who = coord(code, name);
+    const who = d.fromMaster ? master.get(code)?.coordinator ?? '' : coord(code, name);
     if (u.owner || (who && u.scope.includes(who))) {
       codes.add(code);
       names.add(nameKey(name));
@@ -46,7 +47,7 @@ export function scopeFor(u: WebUser, d: CompanyData): Scoped {
   const parties: Party[] = [...codes].map((code) => {
     const p = master.get(code);
     const name = p?.name || lastName.get(code) || code;
-    return p ? { ...p, coordinator: p.coordinator || coord(code, name) } : {
+    return p ? { ...p, coordinator: d.fromMaster ? p.coordinator : p.coordinator || coord(code, name) } : {
       code, name, owner: '', coordinator: coord(code, name), city: '', area: '', state: '', gst: '', mobile: '',
     };
   });
