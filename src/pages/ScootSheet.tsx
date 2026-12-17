@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
@@ -12,6 +13,7 @@ import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { alpha, useTheme } from '@mui/material/styles';
 import AddIcCallOutlined from '@mui/icons-material/AddIcCallOutlined';
+import BlockOutlined from '@mui/icons-material/BlockOutlined';
 import { DataGrid, type GridColDef, type GridColumnGroupingModel } from '@mui/x-data-grid';
 import DataWarning from '../components/DataWarning';
 import FilterBar from '../components/FilterBar';
@@ -53,7 +55,7 @@ function StatusPill({ status }: { status: PartyStatus }) {
 }
 
 export default function ScootSheet() {
-  const { model, filteredRows, refMonth } = useData();
+  const { model, filteredRows: dealRows, dndRows, refMonth, companyId } = useData();
   const t = useTheme();
   const phone = !useMediaQuery(t.breakpoints.up('md'));
   const [params, setParams] = useSearchParams();
@@ -65,6 +67,9 @@ export default function ScootSheet() {
   const group = (params.get('status') || '') as StatusGroup | '';
   const KINDS: StatusKind[] = ['red', 'amber', 'fresh', 'dormant', 'green'];
   const kind = (KINDS as string[]).includes(params.get('kind') || '') ? (params.get('kind') as StatusKind) : '';
+  // ?list=dnd: the Company Master "Do Not Deal" parties instead of the ones we deal with
+  const dnd = params.get('list') === 'dnd';
+  const filteredRows = dnd ? dndRows : dealRows;
 
   const rows = useMemo(
     () => filteredRows.filter((r) => (!kind || r.status.kind === kind) && (!group || r.status.group === group)),
@@ -82,7 +87,8 @@ export default function ScootSheet() {
     setParams(params, { replace: true });
     setShown(PAGE);
   };
-  const setKind = (k: StatusKind | '') => { params.delete('status'); setParam('kind', k); };
+  const setKind = (k: StatusKind | '') => { params.delete('status'); params.delete('list'); setParam('kind', k); };
+  const toggleDnd = () => { params.delete('status'); params.delete('kind'); setParam('list', dnd ? '' : 'dnd'); };
   const groupLabel = STATUS_GROUPS.find((g) => g.key === group)?.label;
 
   const open = (code: string) => navigate(`/party/${encodeURIComponent(code)}${group ? `?status=${group}` : ''}`);
@@ -185,7 +191,15 @@ export default function ScootSheet() {
         subtitle={<>{mkLabel(refMonth - 12)} last year vs {mkLabel(refMonth - 3)} – {mkLabel(refMonth - 1)} · {rows.length} parties</>}
       />
       <DataWarning />
-      <KindCards counts={counts} total={filteredRows.length} value={kind} onChange={setKind} />
+      <KindCards
+        counts={dnd ? {} : counts} total={dealRows.length} value={kind} onChange={setKind}
+        dnd={{ count: dndRows.length, on: dnd, onToggle: toggleDnd }}
+      />
+      {dnd && (
+        <Alert severity="warning" icon={<BlockOutlined />} sx={{ mb: 1.5 }} action={<Button color="inherit" size="small" onClick={toggleDnd}>Show all parties</Button>}>
+          <b>Do not deal</b> — {companyId === 'sjae' ? 'SJAE' : 'Bright Paper'} parties in the Company Master&apos;s &quot;Do Not Deal&quot; tab. They are left out of every other list and total.
+        </Alert>
+      )}
       {groupLabel && (
         <Chip color="primary" variant="outlined" label={`Showing: ${groupLabel}`} onDelete={() => setParam('status', '')} sx={{ mb: 1.5 }} />
       )}

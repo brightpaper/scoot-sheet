@@ -37,6 +37,8 @@ const OWNERS = [
 export const MASTER = {
   spreadsheetId: process.env.MASTER_SHEET_ID || '1GYKEySqTUHxSF2b31kLr4L0YNYBlOJsFXQagnFYXx4U',
   gid: process.env.MASTER_GID || '1845261624',
+  /** "Do Not Deal" tab: parties we no longer deal with; its "Firm" says which company (BRIGHT PAPER / SJAE / both). */
+  doNotDealGid: process.env.DND_GID || '764343408',
 };
 
 export const COMPANIES: CompanyServerConfig[] = [

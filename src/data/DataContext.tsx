@@ -24,7 +24,10 @@ interface Ctx {
   setRefMonth: (k: number) => void;
   filters: Filters;
   setFilters: (f: Partial<Filters>) => void;
+  /** Parties we deal with (the Do Not Deal ones are left out) */
   filteredRows: ScootRow[];
+  /** The Company Master "Do Not Deal" parties of this company, same filters */
+  dndRows: ScootRow[];
   coordinators: string[];
   addLocalCall: (c: ApiCall) => void;
 }
@@ -86,7 +89,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const model = useMemo(() => (data ? buildModel(data, refMonth) : null), [data, refMonth]);
 
-  const filteredRows = useMemo(() => {
+  const matching = useMemo(() => {
     if (!model) return [];
     const q = filters.search.trim().toLowerCase();
     return model.rows.filter(
@@ -95,6 +98,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
         (!q || r.name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q) || r.city.toLowerCase().includes(q)),
     );
   }, [model, filters]);
+  const filteredRows = useMemo(() => matching.filter((r) => !r.doNotDeal), [matching]);
+  const dndRows = useMemo(() => matching.filter((r) => r.doNotDeal), [matching]);
 
   const coordinators = useMemo(() => [...new Set(model?.rows.map((r) => r.coordinator).filter(Boolean))].sort(), [model]);
 
@@ -118,6 +123,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     filters,
     setFilters: (f) => setFiltersState((s) => ({ ...s, ...f })),
     filteredRows,
+    dndRows,
     coordinators,
     addLocalCall,
   };

@@ -22,6 +22,7 @@ export interface ApiParty {
   m: Record<string, [number, number]>; // monthKey -> [qty KG, amount]
   g: Record<string, number[]>; // grade -> month keys bought
   sm: Record<string, Record<string, number>>; // bill "Sales Man Name" -> monthKey -> qty
+  doNotDeal?: boolean; // in the Company Master's "Do Not Deal" tab for this company
 }
 
 export interface ApiCall {

@@ -17,6 +17,7 @@ import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import ArrowBack from '@mui/icons-material/ArrowBack';
 import AddIcCallOutlined from '@mui/icons-material/AddIcCallOutlined';
+import BlockOutlined from '@mui/icons-material/BlockOutlined';
 import ContentCopy from '@mui/icons-material/ContentCopy';
 import NavigateBefore from '@mui/icons-material/NavigateBefore';
 import NavigateNext from '@mui/icons-material/NavigateNext';
@@ -83,7 +84,10 @@ export default function PartyDetail() {
   const { code = '' } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { model, data, companyId, filteredRows, refMonth } = useData();
+  const { model, data, companyId, filteredRows: dealRows, dndRows, refMonth } = useData();
+  const row0 = model?.byParty.get(code);
+  // prev / next stay inside the list the party is in
+  const filteredRows = row0?.doNotDeal ? dndRows : dealRows;
   const t = useTheme();
   const viz = t.palette.mode === 'dark' ? VIZ.dark : VIZ.light;
   const [logOpen, setLogOpen] = useState(false);
@@ -181,6 +185,7 @@ export default function PartyDetail() {
           <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: 'center', mt: 0.5, flexWrap: 'wrap' }}>
             <Typography variant="body2" color="text.secondary">{row.code}</Typography>
             <StatusChip status={row.status} />
+            {row.doNotDeal && <Chip size="small" color="default" variant="filled" icon={<BlockOutlined />} label="Do not deal" sx={{ fontWeight: 700 }} />}
           </Stack>
         </Box>
         <Button variant="contained" startIcon={<AddIcCallOutlined />} onClick={() => setLogOpen(true)}>Log call</Button>

@@ -14,11 +14,13 @@ export const KIND_CARDS: { key: StatusKind | ''; label: string }[] = [
   { key: 'green', label: 'Healthy' },
 ];
 
-export default function KindCards({ counts, total, value, onChange }: {
+export default function KindCards({ counts, total, value, onChange, dnd }: {
   counts: Partial<Record<StatusKind, number>>;
   total: number;
   value: StatusKind | '';
   onChange: (k: StatusKind | '') => void;
+  /** The "Do not deal" card: the Company Master's Do Not Deal parties of this company */
+  dnd?: { count: number; on: boolean; onToggle: () => void };
 }) {
   const t = useTheme();
   const tone: Record<string, string> = {
@@ -28,17 +30,22 @@ export default function KindCards({ counts, total, value, onChange }: {
     fresh: t.palette.info.main,
     dormant: t.palette.grey[600],
     green: t.palette.success.main,
+    dnd: t.palette.mode === 'dark' ? t.palette.grey[400] : t.palette.grey[900],
   };
+  const cards: { key: string; label: string; n: number; on: boolean; click: () => void }[] = KIND_CARDS.map((c) => {
+    const on = !dnd?.on && value === c.key;
+    return { key: c.key, label: c.label, n: c.key ? counts[c.key] ?? 0 : total, on, click: () => onChange(on && c.key ? '' : c.key) };
+  });
+  if (dnd) cards.push({ key: 'dnd', label: 'Do not deal', n: dnd.count, on: dnd.on, click: dnd.onToggle });
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(3, 1fr)', md: 'repeat(6, 1fr)' }, gap: 1.5, mb: 2 }}>
-      {KIND_CARDS.map((c) => {
-        const on = value === c.key;
+    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: `repeat(${cards.length > 6 ? 4 : 3}, 1fr)`, md: `repeat(${cards.length}, 1fr)` }, gap: 1.5, mb: 2 }}>
+      {cards.map((c) => {
+        const { on, n } = c;
         const col = tone[c.key];
-        const n = c.key ? counts[c.key] ?? 0 : total;
         return (
           <ButtonBase
             key={c.key || 'all'}
-            onClick={() => onChange(on && c.key ? '' : c.key)}
+            onClick={c.click}
             aria-pressed={on}
             sx={{
               display: 'block', textAlign: 'left', borderRadius: 2, px: 2, py: 1.25,
