@@ -22,6 +22,7 @@ import NavigateBefore from '@mui/icons-material/NavigateBefore';
 import NavigateNext from '@mui/icons-material/NavigateNext';
 import WhatsApp from '@mui/icons-material/WhatsApp';
 import { BarChart } from '@mui/x-charts/BarChart';
+import MonthItemsTooltip, { MonthItemsContext, itemsByMonth } from '../components/MonthItemsTooltip';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import KpiTile from '../components/KpiTile';
 import LogCallDialog from '../components/LogCallDialog';
@@ -109,6 +110,11 @@ export default function PartyDetail() {
 
   // prev/next follow the Scoot Sheet order (same filters + status chip)
   const group = params.get('status') || '';
+  // qualities bought each month, for the monthly chart tooltip
+  const monthItems = useMemo(() => ({
+    items: bills ? itemsByMonth(bills) : null,
+    start: { ly: model?.lyFyStart ?? 0, cy: model?.cyFyStart ?? 0 },
+  }), [bills, model?.lyFyStart, model?.cyFyStart]);
   const order = useMemo(() => (group ? filteredRows.filter((r) => r.status.group === group) : filteredRows), [filteredRows, group]);
   const pos = order.findIndex((r) => r.code === code);
   const qs = group ? `?status=${group}` : '';
@@ -209,17 +215,20 @@ export default function PartyDetail() {
             <Grid size={{ xs: 6, xl: 3 }}><KpiTile color={row.cyFytdQty >= row.lyFytdQty ? 'success' : 'warning'} label="Qty FYTD" value={fmtMT(row.cyFytdQty)} delta={growthPct(row.cyFytdQty, row.lyFytdQty)} deltaLabel={`LY ${fmtMT(row.lyFytdQty)}`} /></Grid>
             <Grid size={12}>
               <ChartCard title="Monthly quantity (KG)" subtitle={`${fyLabel(model.cyFyStart)} vs ${fyLabel(model.lyFyStart)}`} height={220}>
+                <MonthItemsContext.Provider value={monthItems}>
                 <BarChart
                   xAxis={[{ scaleType: 'band', data: MONTHS_SHORT.slice(3).concat(MONTHS_SHORT.slice(0, 3)), categoryGapRatio: 0.3, barGapRatio: 0.15 }]}
                   yAxis={[{ valueFormatter: (v: number) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v)), width: 44 }]}
                   series={[
-                    { label: fyLabel(model.lyFyStart), data: ly.qty, color: viz.series[1], valueFormatter: (v) => fmtKg(v ?? 0) },
-                    { label: fyLabel(model.cyFyStart), data: cy.qty.map((v, i) => (i < elapsed ? v : null)), color: viz.series[0], valueFormatter: (v) => (v === null ? '–' : fmtKg(v)) },
+                    { id: 'ly', label: fyLabel(model.lyFyStart), data: ly.qty, color: viz.series[1], valueFormatter: (v) => fmtKg(v ?? 0) },
+                    { id: 'cy', label: fyLabel(model.cyFyStart), data: cy.qty.map((v, i) => (i < elapsed ? v : null)), color: viz.series[0], valueFormatter: (v) => (v === null ? '–' : fmtKg(v)) },
                   ]}
                   borderRadius={4}
                   grid={{ horizontal: true }}
                   margin={{ left: 0, right: 8, top: 8, bottom: 0 }}
+                  slots={{ tooltip: MonthItemsTooltip }}
                 />
+                </MonthItemsContext.Provider>
               </ChartCard>
             </Grid>
           </Grid>
