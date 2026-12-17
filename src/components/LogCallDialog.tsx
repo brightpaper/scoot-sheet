@@ -44,7 +44,11 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
 
   useEffect(() => {
     if (open && party && data) {
-      setSalesman(owner ? (party.coordinator && data.salesmen.includes(party.coordinator) ? party.coordinator : localStorage.getItem('salesman') || '') : data.user.name);
+      // owner: the party's Marketing Executive, else whoever called this party last, else the last one picked here
+      const known = (s?: string) => (s && data.salesmen.includes(s) ? s : '');
+      setSalesman(owner
+        ? known(party.coordinator) || known(party.calls.find((c) => known(c.coordinator))?.coordinator) || known(localStorage.getItem('salesman') || '')
+        : data.user.name);
       setOutcome('');
       setRemark('');
       // Like Code.gs: the newest non-empty contact / number from this party's calls,
@@ -93,7 +97,8 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
         <Stack spacing={2} sx={{ mt: 1 }}>
           <CallHistory calls={party.calls} max={3} />
           {owner ? (
-            <TextField select label="Marketing Executive" value={salesman} onChange={(e) => setSalesman(e.target.value)} required>
+            <TextField select label="Marketing Executive" value={salesman} onChange={(e) => setSalesman(e.target.value)} required
+              error={!salesman} helperText={salesman ? undefined : 'Pick who made this call — this party has no Marketing Executive in the Company Master'}>
               {data.salesmen.map((c) => (
                 <MenuItem key={c} value={c}>{c}</MenuItem>
               ))}
@@ -142,6 +147,11 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
+        {!busy && (!outcome || !salesman || !phoneOk) && (
+          <Typography variant="caption" color="text.secondary" sx={{ mr: 'auto' }}>
+            Fill {[!salesman && 'Marketing Executive', !outcome && 'Outcome', !phoneOk && 'a 10-digit number'].filter(Boolean).join(', ')} to save
+          </Typography>
+        )}
         <Button onClick={onClose} disabled={busy}>Cancel</Button>
         <Button variant="contained" onClick={submit} disabled={busy || !outcome || !salesman || !phoneOk}>
           {busy ? 'Saving…' : 'Save call'}
