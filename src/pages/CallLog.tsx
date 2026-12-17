@@ -29,7 +29,7 @@ const callCols: GridColDef<CallRow & { id: number }>[] = [
   { field: 'remark', headerName: 'Remark', flex: 1, minWidth: 180 },
   { field: 'contact', headerName: 'Contact Person', width: 140 },
   { field: 'contactNo', headerName: 'Contact No.', width: 120 },
-  { field: 'next', headerName: 'Next Call', width: 160, type: 'dateTime', valueFormatter: (v: Date | null, r) => fmtDateTime(v, r.nextHasTime) },
+  { field: 'next', headerName: 'Next Call / Order By', width: 160, type: 'dateTime', valueFormatter: (v: Date | null, r) => fmtDateTime(v, r.nextHasTime) },
 ];
 
 export default function CallLog() {

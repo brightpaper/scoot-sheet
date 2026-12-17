@@ -31,6 +31,9 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
   const [contactNo, setContactNo] = useState('');
   const [next, setNext] = useState('');
   const [nextTime, setNextTime] = useState('');
+  // "Order milega": no next call; the date box asks when the order is expected instead
+  const won = /^order\s*milega$/i.test(outcome.trim());
+  useEffect(() => { if (won) setNextTime(''); }, [won]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -111,17 +114,25 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
               error={!phoneOk} helperText={phoneOk ? '10 digits (+91 is removed)' : 'Must be 10 digits'} slotProps={{ htmlInput: { inputMode: 'tel' } }}
             />
           </Stack>
-          <Stack direction="row" spacing={2}>
+          {won ? (
             <TextField
-              label="Next call on" type="date" value={next} onChange={(e) => setNext(e.target.value)} fullWidth
-              slotProps={{ inputLabel: { shrink: true } }} helperText="Optional"
+              label="Order expected by" type="date" value={next} onChange={(e) => setNext(e.target.value)} fullWidth
+              slotProps={{ inputLabel: { shrink: true } }}
+              helperText="Optional · no next call needed. If the bill has not come by this date, call the party again."
             />
-            <TextField
-              label="Time" type="time" value={nextTime} onChange={(e) => setNextTime(e.target.value)} fullWidth disabled={!next}
-              slotProps={{ inputLabel: { shrink: true }, htmlInput: { step: 300 } }}
-              helperText={next && nextTime ? `Reminder pops up ${REMIND_BEFORE_MIN} min before` : 'Optional · gives a reminder'}
-            />
-          </Stack>
+          ) : (
+            <Stack direction="row" spacing={2}>
+              <TextField
+                label="Next call on" type="date" value={next} onChange={(e) => setNext(e.target.value)} fullWidth
+                slotProps={{ inputLabel: { shrink: true } }} helperText="Optional"
+              />
+              <TextField
+                label="Time" type="time" value={nextTime} onChange={(e) => setNextTime(e.target.value)} fullWidth disabled={!next}
+                slotProps={{ inputLabel: { shrink: true }, htmlInput: { step: 300 } }}
+                helperText={next && nextTime ? `Reminder pops up ${REMIND_BEFORE_MIN} min before` : 'Optional · gives a reminder'}
+              />
+            </Stack>
+          )}
           {err && <Alert severity="error">{err}</Alert>}
         </Stack>
       </DialogContent>

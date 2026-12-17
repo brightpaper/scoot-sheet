@@ -340,7 +340,7 @@ export default function PartyDetail() {
                       {c.remark && <Typography variant="body2">{c.remark}</Typography>}
                       <Typography variant="caption" color="text.secondary">
                         {[c.coordinator, c.contact, c.contactNo].filter(Boolean).join(' · ')}
-                        {c.next ? ` · next call ${fmtDateTime(c.next, c.nextHasTime)}` : ''}
+                        {c.next ? ` · ${/^order\s*milega$/i.test(c.outcome.trim()) ? 'order expected by' : 'next call'} ${fmtDateTime(c.next, c.nextHasTime)}` : ''}
                       </Typography>
                     </Box>
                   </Box>
