@@ -29,14 +29,14 @@ export default function KpiTile({ label, value, sub, delta, deltaLabel, invertDe
   const good = hasDelta && (invertDelta ? delta! < 0 : delta! >= 0);
 
   const body = (
-    <CardContent>
-      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', color: `${color}.main` }}>
-        <Typography variant="subtitle2" sx={{ color: (t) => (t.palette.mode === 'dark' ? `${color}.light` : `${color}.dark`), fontWeight: 600 }}>{label}</Typography>
+    <CardContent sx={{ px: 1.5, py: 1.25, '&:last-child': { pb: 1.25 } }}>
+      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', color: `${color}.main`, '& .MuiSvgIcon-root': { fontSize: 18 } }}>
+        <Typography variant="body2" sx={{ color: (t) => (t.palette.mode === 'dark' ? `${color}.light` : `${color}.dark`), fontWeight: 600 }}>{label}</Typography>
         {icon}
       </Stack>
-      <Typography variant="h5" sx={{ mt: 1, fontWeight: 500 }}>{value}</Typography>
-      <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: 'center', mt: 1, flexWrap: 'wrap' }}>
-        {hasDelta && <Chip size="small" color={good ? 'success' : 'error'} label={fmtPct(delta!)} />}
+      <Typography variant="h6" sx={{ mt: 0.25, fontWeight: 600, lineHeight: 1.3 }}>{value}</Typography>
+      <Stack direction="row" useFlexGap spacing={0.75} sx={{ alignItems: 'center', mt: 0.5, flexWrap: 'wrap' }}>
+        {hasDelta && <Chip size="small" color={good ? 'success' : 'error'} label={fmtPct(delta!)} sx={{ height: 20, fontSize: 12 }} />}
         {(deltaLabel || sub) && (
           <Typography variant="caption" color="text.secondary">
             {deltaLabel}
@@ -53,7 +53,7 @@ export default function KpiTile({ label, value, sub, delta, deltaLabel, invertDe
       variant="outlined"
       sx={(t) => ({
         height: '100%',
-        borderLeft: `5px solid ${t.palette[color].main}`,
+        borderLeft: `4px solid ${t.palette[color].main}`,
         bgcolor: alpha(t.palette[color].main, t.palette.mode === 'dark' ? 0.16 : 0.07),
         transition: 'box-shadow .15s',
         ...(onClick ? { '&:hover': { boxShadow: t.shadows[4] } } : {}),

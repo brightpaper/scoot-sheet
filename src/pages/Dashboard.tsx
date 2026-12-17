@@ -125,7 +125,8 @@ export default function Dashboard() {
             color={d.lyMonthQty - d.avg3 > 0 ? 'warning' : 'success'} icon={<TrendingDown />}
             label={d.lyMonthQty - d.avg3 > 0 ? 'Monthly gap' : 'Ahead of last year'}
             value={d.lyMonthQty - d.avg3 > 0 ? fmtMT(d.lyMonthQty - d.avg3) : `+${fmtMT(d.avg3 - d.lyMonthQty)}`}
-            sub={`${mkLabel(refMonth - 12)} ${fmtMT(d.lyMonthQty)} − avg ${fmtMT(d.avg3)} (${mkLabel(refMonth - 3)}–${mkLabel(refMonth - 1)})`}
+            sub={`${mkLabel(refMonth - 12)} ${fmtMT(d.lyMonthQty)} − avg ${fmtMT(d.avg3)}`}
+            hint={`Monthly gap: ${mkLabel(refMonth - 12)} minus the average of ${mkLabel(refMonth - 3)}–${mkLabel(refMonth - 1)}`}
           />
         </Grid>
         <Grid size={{ xs: 6, md: 4, xl: 2 }}>
