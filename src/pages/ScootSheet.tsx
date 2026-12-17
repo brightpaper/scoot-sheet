@@ -10,18 +10,19 @@ import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { useTheme } from '@mui/material/styles';
+import { alpha, useTheme } from '@mui/material/styles';
 import AddIcCallOutlined from '@mui/icons-material/AddIcCallOutlined';
-import { DataGrid, type GridColDef } from '@mui/x-data-grid';
+import { DataGrid, type GridColDef, type GridColumnGroupingModel } from '@mui/x-data-grid';
 import DataWarning from '../components/DataWarning';
 import FilterBar from '../components/FilterBar';
 import LogCallDialog from '../components/LogCallDialog';
 import PageHeader from '../components/PageHeader';
 import PartyCard from '../components/PartyCard';
-import StatusCards from '../components/StatusCards';
+import KindCards from '../components/KindCards';
 import StatusChip from '../components/StatusChip';
 import { useData } from '../data/DataContext';
-import { type ScootRow, type StatusGroup } from '../lib/analytics';
+import { STATUS_GROUPS, type ScootRow, type StatusGroup } from '../lib/analytics';
+import type { StatusKind } from '../lib/status';
 import { fmtDate, fmtINR, fmtKg, mkLabel } from '../lib/format';
 
 const kg = (v: number) => (v ? fmtKg(v) : '–');
@@ -37,29 +38,30 @@ export default function ScootSheet() {
   const [callFor, setCallFor] = useState<ScootRow | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [shown, setShown] = useState(PAGE);
+  // ?status=<group> comes from the Dashboard "Party status" chart; ?kind=<kind> from the cards
   const group = (params.get('status') || '') as StatusGroup | '';
-  // ?kind=red comes from the Dashboard "No order / down" tile: only the red statuses
-  const kind = params.get('kind') === 'red' ? 'red' : '';
+  const KINDS: StatusKind[] = ['red', 'amber', 'fresh', 'dormant', 'green'];
+  const kind = (KINDS as string[]).includes(params.get('kind') || '') ? (params.get('kind') as StatusKind) : '';
 
-  const base = useMemo(() => (kind ? filteredRows.filter((r) => r.status.kind === kind) : filteredRows), [filteredRows, kind]);
-  const rows = useMemo(() => (group ? base.filter((r) => r.status.group === group) : base), [base, group]);
+  const rows = useMemo(
+    () => filteredRows.filter((r) => (!kind || r.status.kind === kind) && (!group || r.status.group === group)),
+    [filteredRows, kind, group],
+  );
   const counts = useMemo(() => {
-    const c: Record<string, number> = {};
-    for (const r of base) c[r.status.group] = (c[r.status.group] ?? 0) + 1;
+    const c: Partial<Record<StatusKind, number>> = {};
+    for (const r of filteredRows) c[r.status.kind] = (c[r.status.kind] ?? 0) + 1;
     return c;
-  }, [base]);
-  const clearKind = () => {
-    params.delete('kind');
-    setParams(params, { replace: true });
-    setShown(PAGE);
-  };
+  }, [filteredRows]);
 
-  const setGroup = (g: StatusGroup | '') => {
-    if (g) params.set('status', g);
-    else params.delete('status');
+  const setParam = (k: string, v: string) => {
+    if (v) params.set(k, v);
+    else params.delete(k);
     setParams(params, { replace: true });
     setShown(PAGE);
   };
+  const setKind = (k: StatusKind | '') => { params.delete('status'); setParam('kind', k); };
+  const groupLabel = STATUS_GROUPS.find((g) => g.key === group)?.label;
+
   const open = (code: string) => navigate(`/party/${encodeURIComponent(code)}${group ? `?status=${group}` : ''}`);
 
   const columns = useMemo<GridColDef<ScootRow>[]>(() => {
@@ -86,20 +88,20 @@ export default function ScootSheet() {
           </Box>
         ),
       },
+      { field: 'lyQty', headerName: `${mkLabel(refMonth - 12)} Qty`, type: 'number', width: 115, cellClassName: 'ly', valueGetter: (_v, r) => r.lyMonth.qty, valueFormatter: kg },
+      { field: 'lyAmt', headerName: `${mkLabel(refMonth - 12)} Amt`, type: 'number', width: 120, cellClassName: 'ly', valueGetter: (_v, r) => r.lyMonth.amount, valueFormatter: inr },
+      ...m.flatMap((k, i): GridColDef<ScootRow>[] => [
+        { field: `m${i}Qty`, headerName: `${mkLabel(k)} Qty`, type: 'number', width: 110, valueGetter: (_v, r) => r.last3[i].qty, valueFormatter: kg },
+        { field: `m${i}Amt`, headerName: `${mkLabel(k)} Amt`, type: 'number', width: 115, valueGetter: (_v, r) => r.last3[i].amount, valueFormatter: inr },
+      ]),
+      { field: 'avg3Qty', headerName: 'Avg 3M Qty', type: 'number', width: 120, valueFormatter: kg },
       {
         field: 'status', headerName: 'Status', width: 230,
         valueGetter: (_v, r) => r.status.rank * 1e9 - r.gapKg,
         renderCell: (p) => <StatusChip status={p.row.status} />,
       },
-      { field: 'coordinator', headerName: 'Marketing Executive', width: 150 },
-      { field: 'lyQty', headerName: `${mkLabel(refMonth - 12)} Qty`, type: 'number', width: 120, valueGetter: (_v, r) => r.lyMonth.qty, valueFormatter: kg },
-      { field: 'lyAmt', headerName: `${mkLabel(refMonth - 12)} Amt`, type: 'number', width: 125, valueGetter: (_v, r) => r.lyMonth.amount, valueFormatter: inr },
-      ...m.flatMap((k, i): GridColDef<ScootRow>[] => [
-        { field: `m${i}Qty`, headerName: `${mkLabel(k)} Qty`, type: 'number', width: 115, valueGetter: (_v, r) => r.last3[i].qty, valueFormatter: kg },
-        { field: `m${i}Amt`, headerName: `${mkLabel(k)} Amt`, type: 'number', width: 125, valueGetter: (_v, r) => r.last3[i].amount, valueFormatter: inr },
-      ]),
-      { field: 'avg3Qty', headerName: 'Avg 3M Qty', type: 'number', width: 120, valueFormatter: kg },
       { field: 'gapKg', headerName: 'Monthly Gap', type: 'number', width: 130, valueFormatter: kg },
+      { field: 'coordinator', headerName: 'Marketing Executive', width: 150 },
       {
         // % change vs the same month last year; meaningless when last year was zero, so blank there
         field: 'dropPct', headerName: 'Change vs LY', type: 'number', width: 120,
@@ -140,6 +142,14 @@ export default function ScootSheet() {
     ];
   }, [refMonth]);
 
+  const groups = useMemo<GridColumnGroupingModel>(() => [
+    { groupId: 'lyGroup', headerName: 'Last Year Current Month', headerClassName: 'grp', headerAlign: 'center', children: [{ field: 'lyQty' }, { field: 'lyAmt' }] },
+    {
+      groupId: 'cyGroup', headerName: 'Current Year Last 3 Month Sale', headerClassName: 'grp', headerAlign: 'center',
+      children: [0, 1, 2].flatMap((i) => [{ field: `m${i}Qty` }, { field: `m${i}Amt` }]),
+    },
+  ], []);
+
   if (!model) return null;
 
   return (
@@ -149,10 +159,10 @@ export default function ScootSheet() {
         subtitle={<>{mkLabel(refMonth - 12)} last year vs {mkLabel(refMonth - 3)} – {mkLabel(refMonth - 1)} · {rows.length} parties</>}
       />
       <DataWarning />
-      {kind && (
-        <Chip color="error" label="Showing: No order / down only" onDelete={clearKind} sx={{ mb: 1.5 }} />
+      <KindCards counts={counts} total={filteredRows.length} value={kind} onChange={setKind} />
+      {groupLabel && (
+        <Chip color="primary" variant="outlined" label={`Showing: ${groupLabel}`} onDelete={() => setParam('status', '')} sx={{ mb: 1.5 }} />
       )}
-      <StatusCards counts={counts} total={base.length} value={group} onChange={setGroup} />
       <FilterBar />
 
       {phone ? (
@@ -173,7 +183,8 @@ export default function ScootSheet() {
             <DataGrid
               rows={rows}
               columns={columns}
-              rowHeight={56}
+              columnGroupingModel={groups}
+              rowHeight={52}
               showToolbar
               disableRowSelectionOnClick
               onRowClick={(p) => open(String(p.id))}
@@ -181,14 +192,24 @@ export default function ScootSheet() {
                 columns: {
                   columnVisibilityModel: {
                     // keep the first view short; everything else is one click away under "Columns"
-                    lyAmt: false, m0Qty: false, m1Qty: false, m2Qty: false, m0Amt: false, m1Amt: false, m2Amt: false,
+                    // same first view as the old Apps Script list: LY month, 3 months, status, gap
+                    coordinator: false, avg3Qty: false, dropPct: false, missed: false, lastCall: false,
                     missedList: false, lyItemsList: false, cyItemsList: false, callsThisMonth: false,
                     cyFytdQty: false, cyFytdAmt: false, code: false, mobile: false, gst: false, lastOrderDate: false,
                   },
                 },
               }}
               slotProps={{ toolbar: { printOptions: { disableToolbarButton: false }, csvOptions: { fileName: `scoot-sheet-${mkLabel(refMonth)}`, utf8WithBom: true } } }}
-              sx={{ '& .MuiDataGrid-row': { cursor: 'pointer' } }}
+              sx={(t) => ({
+                '& .MuiDataGrid-row': { cursor: 'pointer' },
+                // old sheet look: blue group band, golden column headers, tinted last-year cells
+                '& .grp': { bgcolor: 'primary.main', color: 'primary.contrastText', fontWeight: 700 },
+                '& .MuiDataGrid-columnHeader:not(.MuiDataGrid-columnHeader--filledGroup):not(.grp)': {
+                  bgcolor: t.palette.mode === 'dark' ? '#6b5300' : '#c9a227', color: t.palette.mode === 'dark' ? '#fff' : '#1f1a00',
+                },
+                '& .MuiDataGrid-columnHeaderTitle': { fontWeight: 700 },
+                '& .ly': { bgcolor: alpha(t.palette.warning.main, t.palette.mode === 'dark' ? 0.12 : 0.08) },
+              })}
             />
           </Box>
         </Card>
