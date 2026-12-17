@@ -16,6 +16,7 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import { LineChart } from '@mui/x-charts/LineChart';
+import { useLineSeries, useXScale, useYScale } from '@mui/x-charts/hooks';
 import type { ApiBill } from '../lib/api';
 import { fyLabel, growthPct } from '../lib/analytics';
 
@@ -39,6 +40,36 @@ const monthKey = (iso: string) => +iso.slice(0, 4) * 12 + (+iso.slice(5, 7) - 1)
 const FY_MONTHS = MONTHS_SHORT.slice(3).concat(MONTHS_SHORT.slice(0, 3));
 
 type Measure = 'qty' | 'amt';
+
+/**
+ * Value written on every point, like Power BI data labels. Per month the higher of LY / CY
+ * goes above its point and the lower one below, so the two labels don't sit on each other.
+ */
+function PointLabels({ format }: { format: (v: number) => string }) {
+  const t = useTheme();
+  const x = useXScale<'point'>();
+  const y = useYScale<'linear'>();
+  const series = useLineSeries(['ly', 'cy']);
+  const [ly, cy] = series.map((s) => s?.data ?? []);
+  return (
+    <g pointerEvents="none">
+      {series.map((s) => s && s.data.map((v, i) => {
+        if (v === null || v === undefined || v === 0) return null;
+        const other = (s.id === 'ly' ? cy : ly)[i];
+        const below = other !== null && other !== undefined && other > v;
+        const px = x(FY_MONTHS[i]);
+        if (px === undefined) return null;
+        return (
+          <text key={`${s.id}-${i}`} x={px + (i === 0 ? 4 : i === 11 ? -4 : 0)} y={y(v) + (below ? 16 : -9)}
+            textAnchor={i === 0 ? 'start' : i === 11 ? 'end' : 'middle'}
+            style={{ fontSize: 11, fontWeight: 700, fill: t.palette.text.primary, paintOrder: 'stroke', stroke: t.palette.background.paper, strokeWidth: 3 }}>
+            {format(v)}
+          </text>
+        );
+      }))}
+    </g>
+  );
+}
 
 /**
  * Last year vs current year by month for one party, like the Power BI
@@ -97,6 +128,9 @@ export default function PartyTrendChart({ bills, lyFyStart, cyFyStart, refMonth 
 
   const fmt = (v: number) => (measure === 'qty' ? fmtKg(v) : fmtINR(v));
   const fmtShort = (v: number) => (measure === 'qty' ? fmtMT(v) : fmtINRShort(v));
+  const label = (v: number) => (measure === 'qty'
+    ? (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(Math.round(v)))
+    : (v >= 1e7 ? `₹${(v / 1e7).toFixed(2)}Cr` : v >= 1e5 ? `₹${(v / 1e5).toFixed(1)}L` : `₹${Math.round(v / 1000)}k`));
   const axis = (v: number) => (measure === 'qty'
     ? (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))
     : (v >= 1e5 ? `${Math.round(v / 1e5)}L` : v >= 1000 ? `${Math.round(v / 1000)}k` : String(v)));
@@ -155,9 +189,11 @@ export default function PartyTrendChart({ bills, lyFyStart, cyFyStart, refMonth 
                   { id: 'cy', label: cyName, data: cy.map((v, i) => (i < elapsed ? v : null)), color: viz.series[0], area: true, showMark: true, curve: 'linear', valueFormatter: (v) => (v === null ? '–' : fmt(v)) },
                 ]}
                 grid={{ horizontal: true }}
-                margin={{ left: 0, right: 12, top: 8, bottom: 0 }}
+                margin={{ left: 0, right: 24, top: 16, bottom: 0 }}
                 sx={{ '& .MuiLineChart-area': { fillOpacity: 0.15 }, '& .MuiLineChart-line': { strokeWidth: 2.5 } }}
-              />
+              >
+                <PointLabels format={label} />
+              </LineChart>
             ) : (
               <Typography color="text.secondary" sx={{ pt: 12, textAlign: 'center' }}>Loading bills…</Typography>
             )}
