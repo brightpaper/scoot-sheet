@@ -6,7 +6,7 @@ import type { StatusKind } from '../lib/status';
 
 /** The old Apps Script cards: ALL · URGENT · WATCH · NEW · DORMANT · HEALTHY. */
 export const KIND_CARDS: { key: StatusKind | ''; label: string }[] = [
-  { key: '', label: 'All parties' },
+  { key: '', label: 'Approved parties' },
   { key: 'red', label: 'Urgent' },
   { key: 'amber', label: 'Watch' },
   { key: 'fresh', label: 'New' },

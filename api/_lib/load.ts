@@ -35,8 +35,10 @@ export interface Party {
   doNotDeal?: boolean;
   /** Status "Dormant", set by hand in the Company Master or the Do Not Deal tab */
   markedDormant?: boolean;
-  /** Status "Active" written in the sheet (not just blank): never moved to Do Not Deal for no business */
+  /** Status "Active" written in the sheet (not just blank) */
   markedActive?: boolean;
+  /** Status "Non Active": an approved party the CRM has switched off */
+  nonActive?: boolean;
 }
 
 export interface Call {
@@ -280,7 +282,7 @@ export function dndIn(companyId: string, d: DndRow): boolean {
   return companyId === 'bp' ? bp : sjae;
 }
 
-export type ListStatus = 'active' | 'dormant' | 'dnd' | '';
+export type ListStatus = 'active' | 'inactive' | 'dormant' | 'dnd' | '';
 
 /** A "Status" cell: Active / Dormant / Do Not Deal; anything else (or blank) is '' = not set. */
 export function listStatus(v: string): ListStatus {
@@ -288,6 +290,7 @@ export function listStatus(v: string): ListStatus {
   if (!t) return '';
   if (/NOT\s*DEAL|^DND$|NO\s*DEAL/.test(t)) return 'dnd';
   if (/DORMANT|DORMAINT/.test(t)) return 'dormant';
+  if (/NON[\s-]*ACTIVE|INACTIVE|NOT\s*ACTIVE/.test(t)) return 'inactive';
   if (/ACTIVE/.test(t)) return 'active';
   return '';
 }
@@ -313,10 +316,11 @@ export function withDoNotDeal(companyId: string, parties: Party[], dnd: DndRow[]
   };
   const flag = (p: Party): Party => {
     const st = decide(p.code);
-    const { doNotDeal: _a, markedDormant: _b, markedActive: _c, ...rest } = p;
+    const { doNotDeal: _a, markedDormant: _b, markedActive: _c, nonActive: _d, ...rest } = p;
     if (st === 'dnd') return { ...rest, doNotDeal: true };
     if (st === 'dormant') return { ...rest, markedDormant: true };
     if (st === 'active') return { ...rest, markedActive: true };
+    if (st === 'inactive') return { ...rest, nonActive: true };
     return rest;
   };
   const out = parties.map(flag);
@@ -485,7 +489,7 @@ export async function loadCompany(c: CompanyServerConfig, fresh = false): Promis
 
 /* ---------- Status column: written from the app ---------- */
 
-export const STATUS_WORDS = ['Active', 'Dormant', 'Do Not Deal'] as const;
+export const STATUS_WORDS = ['Active', 'Non Active', 'Dormant', 'Do Not Deal'] as const;
 export type StatusWord = (typeof STATUS_WORDS)[number];
 
 const csvCell = (v: unknown) => { const t = String(v ?? ''); return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };

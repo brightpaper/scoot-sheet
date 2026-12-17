@@ -8,6 +8,8 @@ import Chip from '@mui/material/Chip';
 import IconButton from '@mui/material/IconButton';
 import Snackbar from '@mui/material/Snackbar';
 import Stack from '@mui/material/Stack';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -56,7 +58,7 @@ function StatusPill({ status }: { status: PartyStatus }) {
 }
 
 export default function ScootSheet() {
-  const { model, data, filteredRows: dealRows, dndRows, refMonth, companyId } = useData();
+  const { model, data, filteredRows: dealRows, dndRows, inactiveRows, refMonth, companyId } = useData();
   const owner = !!data?.user.owner;
   const t = useTheme();
   const phone = !useMediaQuery(t.breakpoints.up('md'));
@@ -70,8 +72,10 @@ export default function ScootSheet() {
   const KINDS: StatusKind[] = ['red', 'amber', 'fresh', 'dormant', 'green'];
   const kind = (KINDS as string[]).includes(params.get('kind') || '') ? (params.get('kind') as StatusKind) : '';
   // ?list=dnd: the Company Master "Do Not Deal" parties instead of the ones we deal with
+  // ?list=inactive: the approved parties the CRM marked Non Active
   const dnd = params.get('list') === 'dnd';
-  const filteredRows = dnd ? dndRows : dealRows;
+  const inactive = params.get('list') === 'inactive';
+  const filteredRows = dnd ? dndRows : inactive ? inactiveRows : dealRows;
 
   const rows = useMemo(
     () => filteredRows.filter((r) => (!kind || r.status.kind === kind) && (!group || r.status.group === group)),
@@ -91,6 +95,7 @@ export default function ScootSheet() {
     setShown(PAGE);
   };
   const setKind = (k: StatusKind | '') => { params.delete('status'); params.delete('list'); setParam('kind', k); };
+  const setSection = (v: 'active' | 'inactive') => setParam('list', v === 'inactive' ? 'inactive' : '');
   const toggleDnd = () => { params.delete('status'); params.delete('kind'); setParam('list', dnd ? '' : 'dnd'); };
   const groupLabel = STATUS_GROUPS.find((g) => g.key === group)?.label;
 
@@ -121,7 +126,7 @@ export default function ScootSheet() {
         field: 'status', headerName: 'Status', width: 215, headerAlign: 'center', align: 'center',
         valueGetter: (_v, r) => r.status.rank * 1e9 - r.gapKg,
         // Do not deal list: owners change the sheet Status right here
-        renderCell: (p) => (dnd && owner ? <PartyStatusSelect row={p.row} onDone={setToast} /> : <StatusPill status={p.row.status} />),
+        renderCell: (p) => ((dnd || inactive) && owner ? <PartyStatusSelect row={p.row} onDone={setToast} /> : <StatusPill status={p.row.status} />),
       },
       {
         field: 'gapKg', headerName: 'Monthly Gap', type: 'number', width: 115,
@@ -176,7 +181,7 @@ export default function ScootSheet() {
       { field: 'mobile', headerName: 'Mobile', width: 120 },
       { field: 'gst', headerName: 'GST No', width: 165 },
     ];
-  }, [refMonth, t, dnd, owner]);
+  }, [refMonth, t, dnd, inactive, owner]);
 
   const groups = useMemo<GridColumnGroupingModel>(() => [
     { groupId: 'lyGroup', headerName: 'Last Year Current Month', headerClassName: 'grp', headerAlign: 'center', children: [{ field: 'lyQty' }, { field: 'lyAmt' }] },
@@ -196,16 +201,25 @@ export default function ScootSheet() {
       />
       <DataWarning />
       <KindCards
-        counts={counts} total={dealRows.length} value={kind} onChange={setKind}
+        counts={counts} total={dealRows.length + inactiveRows.length} value={kind} onChange={setKind}
         dnd={{ count: dndRows.length, on: dnd, onToggle: toggleDnd }}
       />
       {dnd && (
-        <Alert severity="warning" icon={<BlockOutlined />} sx={{ mb: 1.5 }} action={<Button color="inherit" size="small" onClick={toggleDnd}>Show all parties</Button>}>
+        <Alert severity="warning" icon={<BlockOutlined />} sx={{ mb: 1.5 }} action={<Button color="inherit" size="small" onClick={toggleDnd}>Show approved parties</Button>}>
           <b>Do not deal</b> — {companyId === 'sjae' ? 'SJAE' : 'Bright Paper'} parties from the &quot;Do Not Deal&quot; tab, plus any whose Status is &quot;Do Not Deal&quot; in the Company Master. They are left out of every other list and total. To bring one back, change its Status to Active or Dormant here (or in the sheet).
         </Alert>
       )}
       {groupLabel && (
         <Chip color="primary" variant="outlined" label={`Showing: ${groupLabel}`} onDelete={() => setParam('status', '')} sx={{ mb: 1.5 }} />
+      )}
+      {!dnd && (
+        <ToggleButtonGroup
+          exclusive size="small" color="primary" value={inactive ? 'inactive' : 'active'}
+          onChange={(_e, v) => v && setSection(v)} sx={{ mb: 1.5 }}
+        >
+          <ToggleButton value="active" sx={{ px: 2, fontWeight: 700 }}>Active · {dealRows.length}</ToggleButton>
+          <ToggleButton value="inactive" sx={{ px: 2, fontWeight: 700 }}>Non active · {inactiveRows.length}</ToggleButton>
+        </ToggleButtonGroup>
       )}
       <FilterBar />
 

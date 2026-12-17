@@ -19,6 +19,8 @@ describe('Do Not Deal', () => {
     expect(listStatus('Do Not Deal')).toBe('dnd');
     expect(listStatus(' dormant ')).toBe('dormant');
     expect(listStatus('Active')).toBe('active');
+    expect(listStatus('Non Active')).toBe('inactive');
+    expect(listStatus('Inactive')).toBe('inactive');
     expect(listStatus('')).toBe('');
   });
   it('flags master parties and adds the rest with the Code tab coordinator', () => {

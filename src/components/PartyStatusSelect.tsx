@@ -6,9 +6,9 @@ import { useData } from '../data/DataContext';
 import { postPartyStatus, type PartyStatusWord } from '../lib/api';
 import type { ScootRow } from '../lib/analytics';
 
-const WORDS: PartyStatusWord[] = ['Active', 'Dormant', 'Do Not Deal'];
-export const statusWordOf = (r: Pick<ScootRow, 'doNotDeal' | 'markedDormant'>): PartyStatusWord =>
-  r.doNotDeal ? 'Do Not Deal' : r.markedDormant ? 'Dormant' : 'Active';
+const WORDS: PartyStatusWord[] = ['Active', 'Non Active', 'Dormant', 'Do Not Deal'];
+export const statusWordOf = (r: Pick<ScootRow, 'doNotDeal' | 'markedDormant' | 'nonActive'>): PartyStatusWord =>
+  r.doNotDeal ? 'Do Not Deal' : r.nonActive ? 'Non Active' : r.markedDormant ? 'Dormant' : 'Active';
 
 /**
  * The party's Status from the sheet, as a dropdown: changing it writes the sheet's "Status"

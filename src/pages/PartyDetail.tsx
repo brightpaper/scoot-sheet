@@ -84,10 +84,10 @@ export default function PartyDetail() {
   const { code = '' } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { model, data, companyId, filteredRows: dealRows, dndRows, refMonth } = useData();
+  const { model, data, companyId, filteredRows: dealRows, dndRows, inactiveRows, refMonth } = useData();
   const row0 = model?.byParty.get(code);
   // prev / next stay inside the list the party is in
-  const filteredRows = row0?.doNotDeal ? dndRows : dealRows;
+  const filteredRows = row0?.doNotDeal ? dndRows : row0?.nonActive ? inactiveRows : dealRows;
   const t = useTheme();
   const viz = t.palette.mode === 'dark' ? VIZ.dark : VIZ.light;
   const [logOpen, setLogOpen] = useState(false);

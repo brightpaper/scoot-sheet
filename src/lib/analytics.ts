@@ -68,6 +68,7 @@ export interface ScootRow {
   coordinator: string; // Sales Co-ordinator
   doNotDeal: boolean; // Status "Do Not Deal" (Company Master / Do Not Deal tab)
   markedDormant: boolean; // Status "Dormant", set by hand
+  nonActive: boolean; // Status "Non Active": approved, but switched off by the CRM
   lyItems: string[];
   cyItems: string[];
   missedItems: string[];
@@ -221,6 +222,7 @@ export function buildModel(data: ApiData, refMonth: number): Model {
       coordinator: p.coordinator,
       doNotDeal,
       markedDormant: !!p.markedDormant,
+      nonActive: !!p.nonActive && !p.doNotDeal,
       lyItems: lastList,
       cyItems: curList,
       missedItems: missedFrom(lastList, curList),

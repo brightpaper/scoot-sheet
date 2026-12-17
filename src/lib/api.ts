@@ -25,6 +25,7 @@ export interface ApiParty {
   doNotDeal?: boolean; // Status "Do Not Deal" (Company Master / Do Not Deal tab)
   markedDormant?: boolean; // Status "Dormant", set by hand
   markedActive?: boolean; // Status "Active" written in the sheet
+  nonActive?: boolean; // Status "Non Active" (approved, switched off by the CRM)
 }
 
 export interface ApiCall {
@@ -211,6 +212,6 @@ export const fetchAllEnquiries = (company: string) =>
   call<{ enquiries: IndentRow[] }>(`/api/indent?company=${encodeURIComponent(company)}&all=1`).then((r) => r.enquiries);
 
 /** Party Status written to the sheet (Do Not Deal tab, else Company Master). Owners only. */
-export type PartyStatusWord = 'Active' | 'Dormant' | 'Do Not Deal';
+export type PartyStatusWord = 'Active' | 'Non Active' | 'Dormant' | 'Do Not Deal';
 export const postPartyStatus = (company: string, code: string, status: PartyStatusWord) =>
   call<{ msg: string }>('/api/status', { method: 'POST', body: JSON.stringify({ company, code, status }) });

@@ -24,8 +24,10 @@ interface Ctx {
   setRefMonth: (k: number) => void;
   filters: Filters;
   setFilters: (f: Partial<Filters>) => void;
-  /** Parties we deal with (the Do Not Deal ones are left out) */
+  /** Approved parties that are Active (Do Not Deal and Non Active ones are left out) */
   filteredRows: ScootRow[];
+  /** Approved parties the CRM marked Non Active, same filters */
+  inactiveRows: ScootRow[];
   /** The Company Master "Do Not Deal" parties of this company, same filters */
   dndRows: ScootRow[];
   coordinators: string[];
@@ -98,7 +100,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
         (!q || r.name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q) || r.city.toLowerCase().includes(q)),
     );
   }, [model, filters]);
-  const filteredRows = useMemo(() => matching.filter((r) => !r.doNotDeal), [matching]);
+  const filteredRows = useMemo(() => matching.filter((r) => !r.doNotDeal && !r.nonActive), [matching]);
+  const inactiveRows = useMemo(() => matching.filter((r) => !r.doNotDeal && r.nonActive), [matching]);
   const dndRows = useMemo(() => matching.filter((r) => r.doNotDeal), [matching]);
 
   const coordinators = useMemo(() => [...new Set(model?.rows.map((r) => r.coordinator).filter(Boolean))].sort(), [model]);
@@ -124,6 +127,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setFilters: (f) => setFiltersState((s) => ({ ...s, ...f })),
     filteredRows,
     dndRows,
+    inactiveRows,
     coordinators,
     addLocalCall,
   };
