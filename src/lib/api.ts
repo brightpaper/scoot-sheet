@@ -203,3 +203,6 @@ export const postEnquiry = (company: string, code: string, e: EnquiryPayload) =>
 
 export const postIndentStatus = (company: string, code: string, a: { eq: string; status: 'YES' | 'NO'; supplier: string; qty: string; remark: string }) =>
   call<{ msg: string }>('/api/indent', { method: 'POST', body: JSON.stringify({ action: 'status', company, code, ...a }) });
+export type IndentRow = IndentEnquiry & { code: string; partyName: string };
+export const fetchAllEnquiries = (company: string) =>
+  call<{ enquiries: IndentRow[] }>(`/api/indent?company=${encodeURIComponent(company)}&all=1`).then((r) => r.enquiries);

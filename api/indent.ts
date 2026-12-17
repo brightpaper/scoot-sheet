@@ -1,7 +1,7 @@
 import { HttpError, requireUser } from './_lib/auth.js';
 import { companyById, INDENT } from './_lib/config.js';
 import { handler, qs } from './_lib/http.js';
-import { addEnquiry, answerStep3, enquiriesFor, readEnquiries } from './_lib/indent.js';
+import { addEnquiry, answerStep3, enquiriesFor, partyKey, readEnquiries } from './_lib/indent.js';
 import { loadCompany } from './_lib/load.js';
 import { scopeFor } from './_lib/scope.js';
 
@@ -22,6 +22,18 @@ export default handler(async (req) => {
   if (!c) throw new HttpError(400, 'Unknown company.');
   const u = await requireUser(req.headers.authorization, c);
   const s = scopeFor(u, await loadCompany(c));
+
+  // GET ?all=1: every enquiry of the user's parties (owners also see ones no party matches)
+  if (req.method === 'GET' && qs(req.query.all)) {
+    const byKey = new Map(s.parties.map((p) => [partyKey(p.name), p]));
+    const enquiries = (await readEnquiries()).reverse().flatMap((e) => {
+      const p = byKey.get(partyKey(e.party));
+      if (!p && !u.owner) return [];
+      return [{ ...e, code: p?.code || '', partyName: p?.name || '' }];
+    });
+    return { enquiries };
+  }
+
   const code = str(b.code);
   if (!s.codes.has(code)) throw new HttpError(403, 'This party is not assigned to you.');
   const party = s.parties.find((p) => p.code === code)!;
@@ -30,7 +42,7 @@ export default handler(async (req) => {
   const own = INDENT.salesPeople.find((p) => p.toUpperCase() === u.name.toUpperCase()) || title(u.name);
 
   if (req.method === 'GET') {
-    const enquiries = enquiriesFor(await readEnquiries(), party.name, c.id);
+    const enquiries = enquiriesFor(await readEnquiries(), party.name);
     return {
       enquiries,
       options: {
@@ -66,7 +78,7 @@ export default handler(async (req) => {
     const status = str(b.status).toUpperCase();
     if (status !== 'YES' && status !== 'NO') throw new HttpError(400, 'Choose YES or NO.');
     // only an enquiry of this party, and only once
-    const mine = enquiriesFor(await readEnquiries(), party.name, c.id).find((x) => x.eq.toUpperCase() === eq);
+    const mine = enquiriesFor(await readEnquiries(), party.name).find((x) => x.eq.toUpperCase() === eq);
     if (!mine) throw new HttpError(404, `${eq} is not an enquiry of ${party.name}.`);
     if (mine.status) throw new HttpError(409, `${eq} is already marked ${mine.status}.`);
     const supplier = status === 'YES' ? str(b.supplier) : '';

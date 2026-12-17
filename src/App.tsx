@@ -12,6 +12,7 @@ import CallLog from './pages/CallLog';
 import Dashboard from './pages/Dashboard';
 import PartyDetail from './pages/PartyDetail';
 import NbdCrr from './pages/NbdCrr';
+import Enquiries from './pages/Enquiries';
 import ScootSheet from './pages/ScootSheet';
 import SignIn from './pages/SignIn';
 import { makeTheme } from './theme';
@@ -47,6 +48,7 @@ function Pages() {
       <Route path="/party/:code" element={<PartyDetail />} />
       <Route path="/calls" element={<CallLog />} />
       <Route path="/nbd" element={<NbdCrr />} />
+      <Route path="/enquiries" element={<Enquiries />} />
       <Route path="*" element={<Navigate to="/scoot" replace />} />
     </Routes>
   );

@@ -79,15 +79,13 @@ export async function readEnquiries(): Promise<Enquiry[]> {
   return out;
 }
 
-/** The enquiries of one party in one firm, newest first. Old rows without a firm count for both firms. */
-export function enquiriesFor(all: Enquiry[], partyName: string, companyId: string): Enquiry[] {
+/**
+ * The enquiries of one party, newest first — from any firm: the indent form lets you pick
+ * Bright Paper or SJAE for the same party, and the firm is shown next to each one.
+ */
+export function enquiriesFor(all: Enquiry[], partyName: string): Enquiry[] {
   const key = partyKey(partyName);
-  const firm = INDENT.firmOf[companyId];
-  const sjae = companyId === 'sjae';
-  return all
-    .filter((e) => partyKey(e.party) === key)
-    .filter((e) => !e.firm || e.firm === firm || (sjae && e.firm.startsWith('SHRI JAY AMBE')))
-    .reverse();
+  return all.filter((e) => partyKey(e.party) === key).reverse();
 }
 
 // ---------- writing ----------

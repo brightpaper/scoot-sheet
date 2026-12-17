@@ -65,6 +65,10 @@ export function EnquiryFields({ value, onChange, options }: {
   );
 }
 
+/** BRIGHT PAPER -> BP, SHRI JAY AMBE ENTERPRISES -> SJAE, SHRI JAY AMBE GODOWN -> SJAE Godown */
+export const firmShort = (f: string) =>
+  !f ? '–' : /BRIGHT/i.test(f) ? 'BP' : /GODOWN/i.test(f) ? 'SJAE Godown' : /JAY AMBE/i.test(f) ? 'SJAE' : f;
+
 export const enquiryComplete = (e: EnquiryPayload) => !!(e.firm && e.required.trim() && e.salesPerson && e.mode && e.location && e.doer);
 
 /** One pending enquiry: "Order received?" YES (supplier + qty) / NO. */
@@ -98,7 +102,7 @@ function PendingRow({ e, options, company, code, onDone }: {
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
         <Chip size="small" color="warning" label={e.eq} sx={{ fontWeight: 700 }} />
         <Typography variant="body2" sx={{ fontWeight: 600, flex: 1, minWidth: 140 }}>{e.required || '–'}</Typography>
-        <Typography variant="caption" color="text.secondary">{e.date.slice(0, 10)} · {e.salesPerson}{e.mode ? ` · ${e.mode.replace(/^Through /, '')}` : ''}</Typography>
+        <Typography variant="caption" color="text.secondary">{e.date.slice(0, 10)} · {firmShort(e.firm)} · {e.salesPerson}{e.mode ? ` · ${e.mode.replace(/^Through /, '')}` : ''}</Typography>
       </Stack>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 1 }}>
         <Typography variant="body2" sx={{ mr: 0.5 }}>Order received?</Typography>
@@ -161,7 +165,7 @@ export default function PendingEnquiries({ company, code, indent, onSaved, card 
               <Chip size="small" variant="outlined" label={e.eq} />
               <Chip size="small" color={e.status === 'YES' ? 'success' : 'error'} label={e.status} sx={{ height: 20 }} />
               <Typography variant="caption" color="text.secondary">
-                {e.required}{e.supplier ? ` · ${e.supplier}` : ''}{e.qty ? ` · ${e.qty} KG` : ''}{e.po ? ` · PO ${e.po}` : ''}
+                {e.date.slice(0, 10)} · {firmShort(e.firm)} · {e.required}{e.supplier ? ` · ${e.supplier}` : ''}{e.qty ? ` · ${e.qty} KG` : ''}{e.po ? ` · PO ${e.po}` : ''}
               </Typography>
             </Stack>
           ))}
