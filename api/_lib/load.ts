@@ -18,6 +18,7 @@ export interface Sale {
   amt: number;
   salesman: string; // "Sales Man Name" on the bill
   grade: string;
+  division: string; // CRAFT / DUPLEX / FBB / ... (HNS "division", else from the item name)
 }
 
 export interface Party {
@@ -131,7 +132,7 @@ export function headerIndex(header: unknown[], aliases: Record<string, string[]>
 
 const SALE_COLS = {
   date: ['Date'], bill: ['Bill'], code: ['Party Code'], party: ['Party Name'], item: ['Item Name'],
-  reel: ['Reel size'], gsm: ['GSM'], qty: ['QTY'], amt: ['Net Amt'], grade: ['Grade'],
+  reel: ['Reel size'], gsm: ['GSM'], qty: ['QTY'], amt: ['Net Amt'], grade: ['Grade'], division: ['Division'],
   salesman: ['Sales Man Name', 'Sales Person', 'SalesP', 'Salesman', 'Sales Man', 'Sales Executive', 'Sales Exe', 'Marketing Executive'],
 };
 const CODE_COLS = {
@@ -148,6 +149,15 @@ export const CALL_COLS = {
   remark: ['Remark'], outcome: ['Outcome'], contact: ['Contact Person'], contactNo: ['Contact Number', 'Contact No'],
   next: ['Next Call Date', 'Next call on'],
 };
+
+/** Division from the item name when the sheet has no Division column: CP -> CRAFT, DB -> DUPLEX, FBB -> FBB. */
+export function divisionOf(item: string): string {
+  const w = item.trim().toUpperCase().split(/\s+/)[0] || '';
+  if (w === 'CP') return 'CRAFT';
+  if (w === 'DB') return 'DUPLEX';
+  if (w === 'FBB') return 'FBB';
+  return 'OTHER';
+}
 
 function toSales(rows: unknown[][]): Sale[] {
   if (!rows.length) return [];
@@ -172,6 +182,7 @@ function toSales(rows: unknown[][]): Sale[] {
       amt: num(r[c.amt]),
       salesman: str(r[c.salesman]).toUpperCase(),
       grade: str(r[c.grade]) || item,
+      division: (c.division >= 0 && str(r[c.division]).toUpperCase()) || divisionOf(item),
     });
   }
   return out;

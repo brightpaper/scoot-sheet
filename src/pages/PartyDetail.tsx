@@ -193,8 +193,8 @@ export default function PartyDetail() {
                   sheetNos.length ? (
                     <Stack spacing={0.25}>{sheetNos.map((n) => <Link key={n} href={`tel:${n}`}>{n}</Link>)}</Stack>
                   ) : row.mobile ? (
-                    <Tooltip title={`Code sheet has "${row.mobile}". Format the Mobile column as Plain text and type the number again, e.g. 9825021606 / 9376512345.`}>
-                      <Typography variant="body2" color="error" sx={{ fontWeight: 500 }}>Wrong number in Code sheet</Typography>
+                    <Tooltip title={`Company Master has "${row.mobile}". Format its Mobile column as Plain text and type the number again, e.g. 9825021606 / 9376512345.`}>
+                      <Typography variant="body2" color="error" sx={{ fontWeight: 500 }}>Wrong number in Company Master</Typography>
                     </Tooltip>
                   ) : null
                 } /></Grid>

@@ -39,7 +39,7 @@ export interface ApiCall {
 
 export interface ApiBill {
   date: string; bill: string; code: string; party: string; item: string;
-  reel: number; gsm: number; qty: number; amt: number; salesman: string; grade: string;
+  reel: number; gsm: number; qty: number; amt: number; salesman: string; grade: string; division: string;
 }
 
 export interface ApiData {
