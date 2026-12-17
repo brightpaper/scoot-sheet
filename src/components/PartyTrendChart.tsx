@@ -95,21 +95,25 @@ export default function PartyTrendChart({ bills, lyFyStart, cyFyStart, refMonth 
     return [...GSM_RANGES.map((r) => r.label), 'No GSM'].filter((l) => have.has(l));
   }, [bills]);
 
-  const { ly, cy, byGsm } = useMemo(() => {
+  const { ly, cy, lyAlt, cyAlt, byGsm } = useMemo(() => {
     const ly = Array<number>(12).fill(0);
     const cy = Array<number>(12).fill(0);
+    // the other measure (₹ when showing KG and vice versa), for the hover
+    const lyAlt = Array<number>(12).fill(0);
+    const cyAlt = Array<number>(12).fill(0);
     // GSM table compares the same months in both years (Apr → current month)
     const byGsm = new Map<string, { ly: number; cy: number }>();
     for (const b of bills ?? []) {
       if (division && (b.division || 'OTHER') !== division) continue;
       const v = measure === 'qty' ? b.qty : b.amt;
+      const alt = measure === 'qty' ? b.amt : b.qty;
       const mk = monthKey(b.date);
       const range = gsmRange(b.gsm);
       const li = mk - lyFyStart;
       const ci = mk - cyFyStart;
       const inGsm = !gsm || range === gsm;
       if (li >= 0 && li < 12) {
-        if (inGsm) ly[li] += v;
+        if (inGsm) { ly[li] += v; lyAlt[li] += alt; }
         if (li < elapsed) {
           const e = byGsm.get(range) ?? { ly: 0, cy: 0 };
           e.ly += v;
@@ -117,16 +121,19 @@ export default function PartyTrendChart({ bills, lyFyStart, cyFyStart, refMonth 
         }
       }
       if (ci >= 0 && ci < elapsed) {
-        if (inGsm) cy[ci] += v;
+        if (inGsm) { cy[ci] += v; cyAlt[ci] += alt; }
         const e = byGsm.get(range) ?? { ly: 0, cy: 0 };
         e.cy += v;
         byGsm.set(range, e);
       }
     }
-    return { ly, cy, byGsm };
+    return { ly, cy, lyAlt, cyAlt, byGsm };
   }, [bills, measure, division, gsm, lyFyStart, cyFyStart, elapsed]);
 
   const fmt = (v: number) => (measure === 'qty' ? fmtKg(v) : fmtINR(v));
+  const fmtAlt = (v: number) => (measure === 'qty' ? fmtINR(v) : fmtKg(v));
+  // hover shows both: the chosen measure first, then the other one
+  const both = (v: number | null, alt: number) => (v === null ? '–' : `${fmt(v)} · ${fmtAlt(alt)}`);
   const fmtShort = (v: number) => (measure === 'qty' ? fmtMT(v) : fmtINRShort(v));
   const label = (v: number) => (measure === 'qty'
     ? (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(Math.round(v)))
@@ -185,8 +192,8 @@ export default function PartyTrendChart({ bills, lyFyStart, cyFyStart, refMonth 
                 xAxis={[{ scaleType: 'point', data: FY_MONTHS }]}
                 yAxis={[{ valueFormatter: axis, width: 48 }]}
                 series={[
-                  { id: 'ly', label: lyName, data: ly, color: viz.series[4], area: true, showMark: true, curve: 'linear', valueFormatter: (v) => fmt(v ?? 0) },
-                  { id: 'cy', label: cyName, data: cy.map((v, i) => (i < elapsed ? v : null)), color: viz.series[0], area: true, showMark: true, curve: 'linear', valueFormatter: (v) => (v === null ? '–' : fmt(v)) },
+                  { id: 'ly', label: lyName, data: ly, color: viz.series[4], area: true, showMark: true, curve: 'linear', valueFormatter: (v, { dataIndex }) => both(v ?? 0, lyAlt[dataIndex]) },
+                  { id: 'cy', label: cyName, data: cy.map((v, i) => (i < elapsed ? v : null)), color: viz.series[0], area: true, showMark: true, curve: 'linear', valueFormatter: (v, { dataIndex }) => both(v, cyAlt[dataIndex]) },
                 ]}
                 grid={{ horizontal: true }}
                 margin={{ left: 0, right: 24, top: 16, bottom: 0 }}

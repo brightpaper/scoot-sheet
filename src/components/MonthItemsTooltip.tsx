@@ -5,10 +5,10 @@ import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { ChartsTooltipContainer, useItemTooltip } from '@mui/x-charts/ChartsTooltip';
-import { fmtKg, mkLabel } from '../lib/format';
+import { fmtINR, fmtKg, mkLabel } from '../lib/format';
 
-/** division -> KG bought, per month key */
-export type ItemsByMonth = Map<number, { division: string; qty: number }[]>;
+/** division -> KG and ₹ bought, per month key */
+export type ItemsByMonth = Map<number, { division: string; qty: number; amt: number }[]>;
 
 export interface MonthItemsCtx {
   items: ItemsByMonth | null; // null while the bills are loading
@@ -25,6 +25,7 @@ export default function MonthItemsTooltip() {
   if (!tip) return null;
   const mk = (start[String(tip.identifier.seriesId)] ?? 0) + (tip.identifier.dataIndex ?? 0);
   const list = items?.get(mk) ?? [];
+  const totalAmt = list.reduce((a, x) => a + x.amt, 0);
 
   return (
     <ChartsTooltipContainer trigger="item">
@@ -32,7 +33,10 @@ export default function MonthItemsTooltip() {
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
           <Box sx={{ width: 10, height: 10, borderRadius: '2px', bgcolor: tip.color, flexShrink: 0 }} />
           <Typography variant="subtitle2" sx={{ flex: 1 }}>{mkLabel(mk)}</Typography>
-          <Typography variant="subtitle2">{tip.formattedValue ?? '–'}</Typography>
+          <Box sx={{ textAlign: 'right' }}>
+            <Typography variant="subtitle2">{tip.formattedValue ?? '–'}</Typography>
+            {!!tip.value && items !== null && <Typography variant="caption" color="text.secondary">{fmtINR(totalAmt)}</Typography>}
+          </Box>
         </Stack>
         {!!tip.value && (
           <>
@@ -44,7 +48,9 @@ export default function MonthItemsTooltip() {
                 {list.map((x) => (
                   <Stack key={x.division} direction="row" spacing={2} sx={{ justifyContent: 'space-between' }}>
                     <Typography variant="caption" sx={{ minWidth: 0, wordBreak: 'break-word' }}>{x.division}</Typography>
-                    <Typography variant="caption" sx={{ whiteSpace: 'nowrap', fontWeight: 500 }}>{fmtKg(x.qty)}</Typography>
+                    <Typography variant="caption" sx={{ whiteSpace: 'nowrap', fontWeight: 500 }}>
+                      {fmtKg(x.qty)} <Box component="span" sx={{ color: 'text.secondary', fontWeight: 400 }}>· {fmtINR(x.amt)}</Box>
+                    </Typography>
                   </Stack>
                 ))}
               </Stack>
@@ -59,19 +65,22 @@ export default function MonthItemsTooltip() {
 }
 
 /** Groups bill lines by month and division, biggest first. */
-export function itemsByMonth(bills: { d: Date | null; division: string; qty: number }[]): ItemsByMonth {
-  const m = new Map<number, Map<string, number>>();
+export function itemsByMonth(bills: { d: Date | null; division: string; qty: number; amt: number }[]): ItemsByMonth {
+  const m = new Map<number, Map<string, { qty: number; amt: number }>>();
   for (const b of bills) {
     if (!b.d) continue;
     const k = b.d.getFullYear() * 12 + b.d.getMonth();
     const g = b.division || 'OTHER';
-    const row = m.get(k) ?? new Map<string, number>();
-    row.set(g, (row.get(g) ?? 0) + b.qty);
+    const row = m.get(k) ?? new Map<string, { qty: number; amt: number }>();
+    const e = row.get(g) ?? { qty: 0, amt: 0 };
+    e.qty += b.qty;
+    e.amt += b.amt;
+    row.set(g, e);
     m.set(k, row);
   }
   const out: ItemsByMonth = new Map();
   for (const [k, row] of m) {
-    out.set(k, [...row].map(([division, qty]) => ({ division, qty })).filter((x) => x.qty > 0).sort((a, b) => b.qty - a.qty));
+    out.set(k, [...row].map(([division, v]) => ({ division, ...v })).filter((x) => x.qty > 0).sort((a, b) => b.qty - a.qty));
   }
   return out;
 }
