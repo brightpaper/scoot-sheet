@@ -184,3 +184,22 @@ export interface CallPayload {
 }
 export const postCall = (p: CallPayload) =>
   call<{ call: ApiCall; msg: string }>('/api/call', { method: 'POST', body: JSON.stringify(p) });
+
+// ---- Surat Indent FMS (enquiry -> order received or not) ----
+export interface IndentEnquiry {
+  eq: string; date: string; firm: string; party: string; required: string; salesPerson: string;
+  mode: string; location: string; status: string; remark: string; supplier: string; qty: string; po: string;
+}
+export interface IndentOptions {
+  firm: string; firms: string[]; salesPeople: string[]; doers: string[]; modes: string[];
+  locations: string[]; suppliers: string[]; salesPerson: string;
+}
+export const fetchIndent = (company: string, code: string) =>
+  call<{ enquiries: IndentEnquiry[]; options: IndentOptions }>(`/api/indent?company=${encodeURIComponent(company)}&code=${encodeURIComponent(code)}`);
+
+export interface EnquiryPayload { firm: string; required: string; salesPerson: string; mode: string; location: string; doer: string }
+export const postEnquiry = (company: string, code: string, e: EnquiryPayload) =>
+  call<{ eq: string; msg: string }>('/api/indent', { method: 'POST', body: JSON.stringify({ action: 'enquiry', company, code, ...e }) });
+
+export const postIndentStatus = (company: string, code: string, a: { eq: string; status: 'YES' | 'NO'; supplier: string; qty: string; remark: string }) =>
+  call<{ msg: string }>('/api/indent', { method: 'POST', body: JSON.stringify({ action: 'status', company, code, ...a }) });

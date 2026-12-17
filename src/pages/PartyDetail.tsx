@@ -26,6 +26,7 @@ import MonthItemsTooltip, { MonthItemsContext, itemsByMonth } from '../component
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import KpiTile from '../components/KpiTile';
 import PartyTrendChart from '../components/PartyTrendChart';
+import PendingEnquiries, { useIndent } from '../components/IndentEnquiries';
 import LogCallDialog from '../components/LogCallDialog';
 import StatusChip from '../components/StatusChip';
 import { WA_COMPANIES } from '../config';
@@ -90,6 +91,7 @@ export default function PartyDetail() {
   const [bills, setBills] = useState<BillRow[] | null>(null);
   const [billErr, setBillErr] = useState<string | null>(null);
   const row = model?.byParty.get(code);
+  const indent = useIndent(companyId, code);
 
   // WhatsApp number, like Code.gs: the Code sheet mobile, else the newest number in this
   // party's call log, else whatever is typed here.
@@ -235,6 +237,11 @@ export default function PartyDetail() {
           </Grid>
         </Grid>
 
+        {/* Surat Indent: enquiries waiting for "order received?" YES / NO */}
+        <Grid size={12}>
+          <PendingEnquiries company={companyId} code={code} indent={indent} onSaved={setToast} />
+        </Grid>
+
         {/* LY vs CY by month, KG or ₹, by division and GSM range (the Power BI line chart) */}
         <Grid size={12}>
           <PartyTrendChart bills={bills} lyFyStart={model.lyFyStart} cyFyStart={model.cyFyStart} refMonth={refMonth} />
@@ -352,7 +359,7 @@ export default function PartyDetail() {
           </Card>
         </Grid>
       </Grid>
-      <LogCallDialog party={row} open={logOpen} onClose={() => setLogOpen(false)} onSaved={setToast} />
+      <LogCallDialog party={row} open={logOpen} onClose={() => setLogOpen(false)} onSaved={(m) => { setToast(m); indent.reload(); }} />
       <Snackbar open={!!toast} autoHideDuration={5000} onClose={() => setToast(null)} message={toast} />
     </Box>
   );

@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <!-- CDN se pehle hi naata jod lete hain — page thoda jaldi khulta hai -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css" />
+
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 20px; background-color: #faece7; color: #202124; }
+    .form-card { max-width: 640px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.12); border-top: 10px solid #e15b28; }
+    h1 { font-size: 24px; font-weight: normal; margin-top: 0; margin-bottom: 6px; color: #202124; }
+    .sub { font-size: 13px; color: #5f6368; margin-bottom: 20px; }
+    .form-group { margin-bottom: 24px; background: #fff; border: 1px solid #dadce0; padding: 20px; border-radius: 8px; }
+    label { font-size: 15px; font-weight: 500; display: block; margin-bottom: 10px; }
+    label span.req { color: #d93025; }
+    input[type="text"], input[type="number"] { width: 100%; padding: 10px 0; border: none; border-bottom: 1px solid #dadce0; font-size: 14px; outline: none; box-sizing: border-box; }
+    input:focus { border-bottom: 2px solid #e15b28; }
+    select.plain { width: 100%; padding: 10px 0; border: none; border-bottom: 1px solid #dadce0; font-size: 14px; outline: none; background: #fff; box-sizing: border-box; }
+    select.plain:focus { border-bottom: 2px solid #e15b28; }
+
+    .btn-submit { background-color: #e15b28; color: white; border: none; padding: 10px 24px; font-size: 14px; border-radius: 4px; cursor: pointer; font-weight: 500; }
+    .btn-submit:hover { background-color: #c84c1f; }
+    .btn-submit:disabled { background-color: #e0b3a1; cursor: not-allowed; }
+    .btn-plain { background: #fff; color: #e15b28; border: 1px solid #e15b28; padding: 10px 24px; font-size: 14px; border-radius: 4px; cursor: pointer; font-weight: 500; }
+    .btn-plain:hover { background: #faece7; }
+    .btn-plain:disabled { opacity: .5; cursor: not-allowed; }
+
+    .msg { margin-bottom: 20px; padding: 12px 16px; border-radius: 4px; font-size: 14px; display: none; }
+    .msg.show { display: block; }
+    .msg-err { background: #fce8e6; color: #c5221f; border: 1px solid #f5b5b0; }
+    .field-err { color: #d93025; font-size: 12px; margin-top: 6px; display: none; }
+    .field-err.show { display: block; }
+    .hint { color: #5f6368; font-size: 13px; margin-top: 6px; }
+
+    /* Link se aayi values - locked */
+    .locked input, .locked select { background: #f1f3f4; color: #5f6368; }
+    .locked label { color: #5f6368; }
+
+    /* Step / Status ke hisaab se dikhne wale blocks */
+    .cond-block { display: none; }
+    .cond-block.show { display: block; }
+
+    /* ---- confirmation screen ---- */
+    .saved-head { background: #e6f4ea; border: 1px solid #a8dab5; border-radius: 8px; padding: 22px 24px; text-align: center; }
+    .saved-tick { width: 46px; height: 46px; line-height: 46px; border-radius: 50%; background: #137333; color: #fff; font-size: 26px; margin: 0 auto 12px; }
+    .saved-head h2 { margin: 0 0 4px; font-size: 20px; font-weight: 600; color: #137333; }
+    .saved-head p { margin: 0; font-size: 14px; color: #202124; }
+
+    /* jab tak server ka jawab na aaye */
+    .saved-head.pending { background: #fef7e0; border-color: #f6d68a; }
+    .saved-head.pending .saved-tick { background: #b06000; }
+    .saved-head.pending h2 { color: #b06000; }
+
+    .summary { width: 100%; border-collapse: collapse; margin-top: 22px; font-size: 14px; }
+    .summary caption { text-align: left; font-size: 13px; color: #5f6368; padding-bottom: 8px; }
+    .summary th { text-align: left; font-weight: 500; color: #5f6368; padding: 10px 12px 10px 0; width: 42%; vertical-align: top; border-bottom: 1px solid #e8eaed; }
+    .summary td { padding: 10px 0; border-bottom: 1px solid #e8eaed; word-break: break-word; }
+    .summary .empty { color: #9aa0a6; }
+    .after { margin-top: 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .after .note { font-size: 13px; color: #5f6368; }
+
+    /* ChoicesJS ko form ke look ke saath match karna */
+    .choices { margin-bottom: 0; }
+    .choices__inner { background: #fff; border: none; border-bottom: 1px solid #dadce0; border-radius: 0; padding: 6px 0 4px; font-size: 14px; min-height: auto; }
+    .choices.is-focused .choices__inner { border-bottom: 2px solid #e15b28; }
+    .choices[data-type*="select-one"] .choices__inner { padding-bottom: 4px; }
+    .choices__list--dropdown .choices__item--selectable.is-highlighted { background-color: #faece7; }
+  </style>
+</head>
+<body>
+  <div class="form-card">
+    <h1 id="pageTitle">INDENT</h1>
+    <div class="sub" id="subLine">Nayi entry</div>
+
+    <div id="errMsg" class="msg msg-err"></div>
+
+    <form id="indentForm" onsubmit="handleSubmit(event)">
+
+      <!-- Link se aane wali values -->
+      <input type="hidden" id="presetKey"  value="<?= uniqueKey ?>">
+      <input type="hidden" id="presetStep" value="<?= stepCode ?>">
+
+      <div class="form-group">
+        <label>Unique Key <span class="req">*</span></label>
+        <input type="text" id="uniqueKey" placeholder="Your answer" autocomplete="off">
+        <div class="field-err" id="err_uniqueKey">Unique Key likhein</div>
+      </div>
+
+      <div class="form-group">
+        <label>Step Code <span class="req">*</span></label>
+        <select id="stepCode" class="plain" onchange="showStep()">
+          <option value="">Choose</option>
+          <option value="STEP2">STEP2</option>
+          <option value="STEP3">STEP3</option>
+        </select>
+        <div class="field-err" id="err_stepCode">Step Code choose karein</div>
+      </div>
+
+      <!-- ===== STEP2 : sirf RRemark ===== -->
+      <div class="cond-block" id="block_STEP2">
+        <div class="form-group">
+          <label>RRemark <span class="req">*</span></label>
+          <input type="text" id="rremark" placeholder="Your answer" autocomplete="off">
+          <div class="field-err" id="err_rremark">RRemark likhein</div>
+        </div>
+      </div>
+
+      <!-- ===== STEP3 : Status + ORemark ===== -->
+      <div class="cond-block" id="block_STEP3">
+
+        <div class="form-group">
+          <label>Status <span class="req">*</span></label>
+          <select id="status" class="plain" onchange="showStatus()">
+            <option value="">Choose</option>
+            <option value="YES">YES</option>
+            <option value="NO">NO</option>
+          </select>
+          <div class="field-err" id="err_status">Status choose karein</div>
+        </div>
+
+        <div class="form-group">
+          <label>ORemark</label>
+          <input type="text" id="oremark" placeholder="Your answer" autocomplete="off">
+        </div>
+
+        <!-- ===== Status YES par hi ye dono ===== -->
+        <div class="cond-block" id="block_YES">
+
+          <div class="form-group">
+            <label>Supplier Name <span class="req">*</span></label>
+            <select id="supplierSelect">
+              <option value="">Choose</option>
+            </select>
+            <div class="field-err" id="err_supplier">Supplier choose karein</div>
+            <div class="hint" id="supplierHint"></div>
+          </div>
+
+          <div class="form-group">
+            <label>QTY <span class="req">*</span></label>
+            <input type="number" id="qty" placeholder="Your answer" min="0" step="any">
+            <div class="field-err" id="err_qty">QTY likhein</div>
+          </div>
+
+        </div>
+
+      </div>
+
+      <button type="submit" class="btn-submit" id="submitBtn">Submit</button>
+    </form>
+
+    <!-- ============ CONFIRMATION ============ -->
+    <div id="savedPanel" style="display:none">
+      <div class="saved-head" id="savedHead">
+        <div class="saved-tick" id="savedTick">&#10003;</div>
+        <h2 id="savedTitle">Entry saved</h2>
+        <p id="savedWhere"></p>
+      </div>
+
+      <table class="summary">
+        <caption>Jo abhi bheja gaya:</caption>
+        <tbody id="savedRows"></tbody>
+      </table>
+
+      <div class="after">
+        <button type="button" class="btn-plain" id="newEntryBtn">Ek aur entry</button>
+        <span class="note">Ya ye tab band kar sakte hain.</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
+  <script>
+  /* =========================================================
+     SUPPLIER LIST
+     Naya supplier add karna ho to is list me ek line jod dein.
+     ========================================================= */
+  var PARTIES = [
+    "DAMAN GANGA BOARD MILLS PRIVATE LIMITED",
+    "PANARA CRAFT LLP",
+    "JP FUEL ENERGY",
+    "ACTION ROADWAYS",
+    "A.K. TRADELINK",
+    "ADARSH COALHUB LLP",
+    "AADITYA PAPTECH PVT LTD",
+    "ARYAN PAPER MILLS PRIVATE LIMITED",
+    "AGARWAL COAL CORPORATION PVT LTD.",
+    "ANGEL RESOURCES PRIVATE LIMITED",
+    "BALAJI CREATION",
+    "B N PAPERS",
+    "BEST PAPER MILLS PVT LTD",
+    "BEST PAPER MILLS PVT. LTD. (UNIT-2)",
+    "DIYAN PAPERS LLP.",
+    "DELISHA TRADING COMPANY",
+    "DEVANG PAPER MILLS PRIVATE LIMITED",
+    "GLOBAL PAPER INDUSTRIES PVT LTD.",
+    "GARNETT PAPER",
+    "GLOBAL COAL RESOURCES",
+    "GLOBAL TRADELINK",
+    "GANESH INFRAWORLD LIIMITED",
+    "GANPATI ENERGY PVT LTD",
+    " HIMALAYA PAPTECH PRIVATE LIMITED ",
+    "INFO EDGE INDIA LTD",
+    "JAGDAMBA PAPER CORPORATION (M)",
+    "JAY BHAWANI COAL FIELDS PVT LTD",
+    "JAY BHARAT ENTERPRISE (HAZIRA)",
+    "JAY BHARAT ENTERPRISE (MAGDALA)",
+    "JAY BHARAT ENTERPRISE (KRIBHCO)",
+    "JAGDAMBA PAPER CORPORATION",
+    "JAGDAMBA PAPER CORPORATION IN",
+    "KALYANI CRAFT PAPER MILL PVT LTD.",
+    "KANAM PAPER LLP",
+    "KALRA COAL MINES PRIVATE LIMITED",
+    "LEMIT PAPERS LLP",
+    "MLM INDIA LIMITED(MAHARASHTRA)",
+    "MAHESHWARI LOGISTICS LIMITED - PAPER DIVISION",
+    "NIOX SPECIALLITY PAPER MILLS",
+    "NAVIN CORRUGATORS (A UNIT OF AMBICA SYNTEX P LTD.)",
+    "NEXOIS PAPER LLP",
+    "ORIENTAL PAPER LIMITED",
+    "PARADISE COAL AND ENERGY",
+    "PACKSCAPE VENTURES PVT LTD.",
+    "R.S. TRADERS",
+    "RAJSHREE PAPER PRODUCTS",
+    "SADGURUKRUPA PAPER INDUSTRIES LLP",
+    "STAR PAPER MILLS LIMITED",
+    "SHREE GAJANAN PAPER & BOARDS PVT.LTD.UNIT II",
+    "SAI TRANSPORT",
+    "SAGAR TECHNOLOGIES",
+    "SHREE VARUDI PAPERMILL LLP",
+    "SARDAR SOLUTIONS PVT LTD",
+    "SKYWIN ENTERPRISE",
+    "SHREE SHIV SHAKTI TRADING CO.",
+    "SHUBHAM GLOBE INC",
+    "SHREE CHAMUNDA FIREWOOD",
+    "S N GLOBAL MINERALS LLP",
+    "SANYAM INTERNATIONAL PVT LIMITED",
+    "SHRI JAY AMBE GODOWN IN",
+    "SHREEJI KELA PAPERS PRIVATE LTD.",
+    "SMARQ INTERNATIONAL PRIVATE LIMITED",
+    "SHREE AJIT PULP AND PAPER LIMITED UNIT I",
+    "SWARAJ PULP AND PAPERS PRIVATE LIMITED",
+    "SHREE VARUDI PAPER MILL LIMITED",
+    "SAMARTH SAI GLOBAL PRIVATE LIMITED",
+    "SHIVAM BLACKROCK",
+    "SILVER TOAN PAPER MILL",
+    "SUBHASHISH PAPER PRODUCTS PVT LTD",
+    "SRI SHYAM PACKAGING INDUSTRIES",
+    "TARANJOT ENERGY SOLUTIONS PRIVATE LIMITED",
+    "TIRUPATI PAPERS",
+    "TAMIL NADU NEWSPRINT AND PAPERS LIMITED- UNIT1",
+    "VENKY GLOBAL FZ-LLC",
+    "YAJUR COMTRADE PRIVATE LIMITED"
+  ];
+
+  var supplierChoices = null;
+
+  /* ---------- Page load ---------- */
+  window.onload = function () {
+    var select = document.getElementById('supplierSelect');
+
+    /* Ek hi baar DOM me daalte hain — 69 baar appendChild karne se
+       browser har baar layout dobara ginta hai. */
+    var frag = document.createDocumentFragment();
+    PARTIES.forEach(function (name) {
+      var opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = name;
+      frag.appendChild(opt);
+    });
+    select.appendChild(frag);
+
+    supplierChoices = new Choices('#supplierSelect', {
+      searchEnabled: true,
+      searchResultLimit: 25,
+      shouldSort: false,
+      itemSelectText: '',
+      placeholderValue: 'Type supplier name to search...',
+      noResultsText: 'Koi party nahi mili'
+    });
+
+    document.getElementById('supplierHint').textContent = PARTIES.length + ' parties';
+
+    applyPreset();
+  };
+
+  /* ---------- Link se aayi Unique Key / Step Code bharo ----------
+     DB_Format ka link ...?form=indent&key=XXX&step=STEP3 bhejta hai.
+     Dono bhar kar lock kar dete hain, taaki galti se badle na. */
+  function applyPreset() {
+    var key  = document.getElementById('presetKey').value;
+    var step = document.getElementById('presetStep').value;
+
+    if (key) {
+      var kf = document.getElementById('uniqueKey');
+      kf.value = key;
+      kf.readOnly = true;
+      kf.parentNode.classList.add('locked');
+    }
+
+    if (step) {
+      var sel = document.getElementById('stepCode');
+
+      // Step list me na ho to jod do
+      var found = false;
+      for (var i = 0; i < sel.options.length; i++) {
+        if (sel.options[i].value === step) { found = true; break; }
+      }
+      if (!found) {
+        var opt = document.createElement('option');
+        opt.value = step;
+        opt.textContent = step;
+        sel.appendChild(opt);
+      }
+
+      sel.value = step;
+      sel.disabled = true;
+      sel.parentNode.classList.add('locked');
+      showStep();
+    }
+
+    document.getElementById('subLine').textContent = entryLabel(key, step) || 'Nayi entry';
+
+    if (!key) document.getElementById('uniqueKey').focus();
+    else if (step === 'STEP2') document.getElementById('rremark').focus();
+  }
+
+  function entryLabel(key, step) {
+    var bits = [];
+    if (key)  bits.push(key);
+    if (step) bits.push(step);
+    return bits.join('  |  ');
+  }
+
+  /* ---------- Step chunte hi uske fields dikhao ---------- */
+  function showStep() {
+    var step = currentStep();
+    document.getElementById('block_STEP2').classList.toggle('show', step === 'STEP2');
+    document.getElementById('block_STEP3').classList.toggle('show', step === 'STEP3');
+    showStatus();
+    clearErrors();
+  }
+
+  /* ---------- Status YES par hi Supplier + QTY ---------- */
+  function showStatus() {
+    var step   = currentStep();
+    var status = document.getElementById('status').value;
+    document.getElementById('block_YES')
+            .classList.toggle('show', step === 'STEP3' && status === 'YES');
+  }
+
+  // Step Code disabled ho to uski value form se nahi milti,
+  // isliye preset se bhi dekh lete hain
+  function currentStep() {
+    return document.getElementById('stepCode').value
+        || document.getElementById('presetStep').value;
+  }
+
+  /* ---------- Submit ----------
+     Pehle server ka jawab aane tak form waisa ka waisa khada
+     rehta tha — 2 se 3 second. User ko lagta tha atak gaya.
+
+     Ab confirmation TURANT dikhta hai aur save peeche chalta
+     rehta hai. Jawab aate hi neeche wali line badal jaati hai.
+     Save fail hui to form wapas aa jata hai, saari values bhari
+     hui, taaki dobara type na karna pade. */
+  function handleSubmit(e) {
+    e.preventDefault();
+    hideMessages();
+
+    var step   = currentStep();
+    var status = document.getElementById('status').value;
+
+    var data = {
+      uniqueKey: document.getElementById('uniqueKey').value.trim(),
+      stepCode:  step,
+      rremark:   document.getElementById('rremark').value.trim(),
+      status:    status,
+      oremark:   document.getElementById('oremark').value.trim(),
+      supplier:  document.getElementById('supplierSelect').value,
+      qty:       document.getElementById('qty').value
+    };
+
+    if (!validate(data, step)) return;
+
+    // Jo field is step ka nahi hai use khaali bhejo,
+    // taaki sheet me wahi khaali rahe jaisa Google Form karta hai
+    if (step === 'STEP2') {
+      data.status = ''; data.oremark = ''; data.supplier = ''; data.qty = '';
+    } else if (step === 'STEP3') {
+      data.rremark = '';
+      if (status !== 'YES') { data.supplier = ''; data.qty = ''; }
+    }
+
+    showSaved(data, true);                    // turant dikha do
+
+    google.script.run
+      .withSuccessHandler(function (res) { markSaved(res); })
+      .withFailureHandler(function (err) { undoSaved(data, err); })
+      .submitIndent(data);
+  }
+
+  /* Server ne haan keh diya */
+  function markSaved(res) {
+    document.getElementById('savedHead').classList.remove('pending');
+    document.getElementById('savedTick').innerHTML  = '&#10003;';
+    document.getElementById('savedTitle').textContent = 'Entry saved';
+    document.getElementById('savedWhere').textContent =
+      'Data sheet me nayi row jud gayi.' + (res ? '  (' + res + ')' : '');
+    document.getElementById('newEntryBtn').disabled = false;
+  }
+
+  /* Save fail — form wapas, values jaisi thi waisi */
+  function undoSaved(data, err) {
+    document.getElementById('savedPanel').style.display = 'none';
+    document.getElementById('indentForm').style.display = 'block';
+    document.getElementById('pageTitle').textContent    = 'INDENT';
+    document.getElementById('subLine').textContent      =
+      entryLabel(data.uniqueKey, data.stepCode) || 'Nayi entry';
+
+    var btn = document.getElementById('submitBtn');
+    btn.disabled = false;
+    btn.textContent = 'Submit';
+
+    showError('Save nahi hui: ' + ((err && err.message) || 'unknown error')
+            + ' — values waisi hi hain, dobara Submit dabaiye.');
+  }
+
+  /* ---------- Validation ----------
+     STEP2  -> RRemark
+     STEP3  -> Status (ORemark optional hai)
+     STEP3 + YES -> Supplier Name aur QTY bhi
+
+     ChoicesJS asli select ko chhupa deta hai, isliye HTML5 required
+     ki jagah manual check - warna browser hidden field pe focus nahi kar paata */
+  function validate(data, step) {
+    var need = ['uniqueKey', 'stepCode'];
+
+    if (step === 'STEP2') {
+      need.push('rremark');
+    } else if (step === 'STEP3') {
+      need.push('status');
+      if (data.status === 'YES') need.push('supplier', 'qty');
+    } else {
+      return false;
+    }
+
+    var ok = true;
+    clearErrors();
+    need.forEach(function (key) {
+      var box = document.getElementById('err_' + key);
+      if (!box) return;
+      if (String(data[key]).trim() === '') { box.classList.add('show'); ok = false; }
+    });
+    return ok;
+  }
+
+  function clearErrors() {
+    var boxes = document.querySelectorAll('.field-err');
+    for (var i = 0; i < boxes.length; i++) boxes[i].classList.remove('show');
+  }
+
+  /* ---------- Reset ---------- */
+  function resetForm() {
+    document.getElementById('indentForm').reset();
+    // form.reset() ChoicesJS ke visible box ko clear nahi karta
+    if (supplierChoices) supplierChoices.setChoiceByValue('');
+    applyPreset();   // link wali values wapas bhar do
+    showStep();
+  }
+
+  /* ---------- Confirmation screen ----------
+     Har step ke field alag hote hain, isliye sirf wahi dikhate hain
+     jo is entry me sach me bhare gaye the. Jo step ka hissa hi nahi,
+     usko batane ka koi matlab nahi. */
+  function fieldsFor(step, status) {
+    var list = [['uniqueKey', 'Unique Key'], ['stepCode', 'Step Code']];
+    if (step === 'STEP2') {
+      list.push(['rremark', 'RRemark']);
+    } else if (step === 'STEP3') {
+      list.push(['status', 'Status'], ['oremark', 'ORemark']);
+      if (status === 'YES') list.push(['supplier', 'Supplier Name'], ['qty', 'QTY']);
+    }
+    return list;
+  }
+
+  function showSaved(d, pending) {
+    var all = fieldsFor(d.stepCode, d.status);
+
+    var html = '';
+    for (var i = 0; i < all.length; i++) {
+      var val = String(d[all[i][0]] == null ? '' : d[all[i][0]]).trim();
+      html += '<tr><th>' + all[i][1] + '</th><td>' +
+              (val === '' ? '<span class="empty">empty</span>' : escapeHtml(val)) +
+              '</td></tr>';
+    }
+    document.getElementById('savedRows').innerHTML = html;
+
+    var head = document.getElementById('savedHead');
+    if (pending) {
+      head.classList.add('pending');
+      document.getElementById('savedTick').innerHTML    = '&#8943;';
+      document.getElementById('savedTitle').textContent = 'Bheja ja raha hai';
+      document.getElementById('savedWhere').textContent = 'Sheet me likha ja raha hai...';
+      document.getElementById('newEntryBtn').disabled   = true;
+    } else {
+      markSaved('');
+    }
+
+    document.getElementById('pageTitle').textContent = pending ? 'Sending' : 'Saved';
+    document.getElementById('subLine').textContent   =
+      entryLabel(d.uniqueKey, d.stepCode) || 'Entry saved';
+
+    document.getElementById('indentForm').style.display = 'none';
+    document.getElementById('savedPanel').style.display = 'block';
+    window.scrollTo(0, 0);
+  }
+
+  document.getElementById('newEntryBtn').addEventListener('click', function () {
+    document.getElementById('savedPanel').style.display = 'none';
+    document.getElementById('pageTitle').textContent    = 'INDENT';
+    document.getElementById('indentForm').style.display = 'block';
+    hideMessages();
+    resetForm();          // ye subLine aur cursor dono theek kar deta hai
+    window.scrollTo(0, 0);
+  });
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+
+  /* ---------- Messages ---------- */
+  function showError(text) {
+    var el = document.getElementById('errMsg');
+    el.textContent = text;
+    el.classList.add('show');
+    window.scrollTo(0, 0);
+  }
+
+  function hideMessages() {
+    document.getElementById('errMsg').classList.remove('show');
+  }
+  </script>
+</body>
+</html>

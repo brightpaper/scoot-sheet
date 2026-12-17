@@ -12,7 +12,8 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useData } from '../data/DataContext';
 import type { ScootRow } from '../lib/analytics';
-import { postCall } from '../lib/api';
+import { postCall, postEnquiry, type EnquiryPayload } from '../lib/api';
+import PendingEnquiries, { EnquiryFields, enquiryComplete, useIndent } from './IndentEnquiries';
 import CallHistory from './CallHistory';
 import { REMIND_BEFORE_MIN, prepareReminders } from './CallReminder';
 import { mobileList } from '../lib/followup';
@@ -42,6 +43,26 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
 
   const owner = !!data?.user.owner;
 
+  // Surat Indent: "Order milega" files an enquiry there; pending ones get their YES / NO here
+  const indent = useIndent(companyId, open && party ? party.code : null);
+  const blankEnq: EnquiryPayload = { firm: '', required: '', salesPerson: '', mode: '', location: '', doer: '' };
+  const [enq, setEnq] = useState<EnquiryPayload>(blankEnq);
+  const [enqDone, setEnqDone] = useState(''); // EQ number already filed (call save failed after it)
+  const opts = indent.options;
+  useEffect(() => {
+    if (!won || !opts || !party) return;
+    const pick = (list: string[], v: string) => list.find((x) => x.toUpperCase() === v.trim().toUpperCase()) || '';
+    setEnq((e) => ({
+      firm: e.firm || opts.firm,
+      required: e.required,
+      salesPerson: opts.salesPerson || e.salesPerson || pick(opts.salesPeople, salesman),
+      mode: e.mode || 'Through Call',
+      location: e.location || pick(opts.locations, party.city || ''),
+      doer: e.doer || pick(opts.doers, localStorage.getItem('indentDoer') || ''),
+    }));
+  }, [won, opts, party, salesman]);
+  const pendingCount = (indent.enquiries ?? []).filter((e) => !e.status).length;
+
   useEffect(() => {
     if (open && party && data) {
       // owner: the party's Marketing Executive, else whoever called this party last, else the last one picked here
@@ -60,6 +81,8 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
       setNext('');
       setNextTime('');
       setErr(null);
+      setEnq({ firm: '', required: '', salesPerson: '', mode: '', location: '', doer: '' });
+      setEnqDone('');
     }
   }, [open, party, data, owner]);
 
@@ -74,8 +97,22 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
     // a time means a reminder: ask for notification + sound permission now, while the click counts
     if (next && nextTime) prepareReminders();
     try {
+      // enquiry first, so the call remark can carry its EQ number; never filed twice on a retry
+      let eq = enqDone;
+      if (won && !eq) {
+        eq = (await postEnquiry(companyId, party.code, enq)).eq;
+        setEnqDone(eq);
+        localStorage.setItem('indentDoer', enq.doer);
+      }
+      const callRemark = eq ? [remark.trim(), `Enquiry ${eq}`].filter(Boolean).join(' · ') : remark;
       const nextVal = next ? (nextTime ? `${next}T${nextTime}` : next) : '';
-      const r = await postCall({ company: companyId, code: party.code, outcome, remark, contact, contactNo, next: nextVal, salesman: owner ? salesman : undefined });
+      let r;
+      try {
+        r = await postCall({ company: companyId, code: party.code, outcome, remark: callRemark, contact, contactNo, next: nextVal, salesman: owner ? salesman : undefined });
+      } catch (e) {
+        throw new Error(eq ? `Enquiry ${eq} was sent to Surat Indent, but the call was not saved: ${(e as Error).message} Press Save again (the enquiry is not sent twice).` : (e as Error).message);
+      }
+      if (eq) r = { ...r, msg: `${r.msg} Enquiry ${eq} sent to Surat Indent.` };
       if (owner) localStorage.setItem('salesman', salesman);
       addLocalCall(r.call);
       onSaved?.(r.msg);
@@ -96,6 +133,7 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
           <CallHistory calls={party.calls} max={3} />
+          {pendingCount > 0 && <PendingEnquiries company={companyId} code={party.code} indent={indent} onSaved={onSaved} card={false} />}
           {owner ? (
             <TextField select label="Marketing Executive" value={salesman} onChange={(e) => setSalesman(e.target.value)} required
               error={!salesman} helperText={salesman ? undefined : 'Pick who made this call — this party has no Marketing Executive in the Company Master'}>
@@ -125,11 +163,17 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
           {got ? (
             <Alert severity="success">Order received. No next call is needed; write the quality / quantity in the remark if you like.</Alert>
           ) : won ? (
+            <Stack spacing={2}>
+            {opts ? <EnquiryFields value={enq} onChange={setEnq} options={opts} />
+              : indent.error ? <Alert severity="error">Surat Indent could not be opened: {indent.error}</Alert>
+              : <Typography variant="caption" color="text.secondary">Loading the Surat Indent form…</Typography>}
+            {enqDone && <Alert severity="info">Enquiry {enqDone} is already in Surat Indent.</Alert>}
             <TextField
               label="Order expected by" type="date" value={next} onChange={(e) => setNext(e.target.value)} fullWidth
               slotProps={{ inputLabel: { shrink: true } }}
               helperText="Optional · no next call needed. If the bill has not come by this date, call the party again."
             />
+            </Stack>
           ) : (
             <Stack direction="row" spacing={2}>
               <TextField
@@ -147,13 +191,14 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
-        {!busy && (!outcome || !salesman || !phoneOk) && (
+        {!busy && (!outcome || !salesman || !phoneOk || (won && !enqDone && !enquiryComplete(enq))) && (
           <Typography variant="caption" color="text.secondary" sx={{ mr: 'auto' }}>
-            Fill {[!salesman && 'Marketing Executive', !outcome && 'Outcome', !phoneOk && 'a 10-digit number'].filter(Boolean).join(', ')} to save
+            Fill {[!salesman && 'Marketing Executive', !outcome && 'Outcome', !phoneOk && 'a 10-digit number',
+              won && !enqDone && !enquiryComplete(enq) && 'the enquiry'].filter(Boolean).join(', ')} to save
           </Typography>
         )}
         <Button onClick={onClose} disabled={busy}>Cancel</Button>
-        <Button variant="contained" onClick={submit} disabled={busy || !outcome || !salesman || !phoneOk}>
+        <Button variant="contained" onClick={submit} disabled={busy || !outcome || !salesman || !phoneOk || (won && !enqDone && !enquiryComplete(enq))}>
           {busy ? 'Saving…' : 'Save call'}
         </Button>
       </DialogActions>

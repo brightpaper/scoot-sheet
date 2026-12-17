@@ -1,0 +1,84 @@
+import { HttpError, requireUser } from './_lib/auth.js';
+import { companyById, INDENT } from './_lib/config.js';
+import { handler, qs } from './_lib/http.js';
+import { addEnquiry, answerStep3, enquiriesFor, readEnquiries } from './_lib/indent.js';
+import { loadCompany } from './_lib/load.js';
+import { scopeFor } from './_lib/scope.js';
+
+const str = (v: unknown) => String(v ?? '').trim();
+const title = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+
+/**
+ * Surat Indent FMS for one party (only parties assigned to the user).
+ *   GET  /api/indent?company=bp&code=CA0001         -> { enquiries, options }
+ *   POST { action: 'enquiry', company, code, ... }  -> new enquiry, returns its EQ number
+ *   POST { action: 'status', company, code, eq, status: YES|NO, supplier, qty, remark }
+ */
+export default handler(async (req) => {
+  const b = req.method === 'POST'
+    ? ((typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {}) as Record<string, unknown>)
+    : { company: qs(req.query.company), code: qs(req.query.code) };
+  const c = companyById(str(b.company));
+  if (!c) throw new HttpError(400, 'Unknown company.');
+  const u = await requireUser(req.headers.authorization, c);
+  const s = scopeFor(u, await loadCompany(c));
+  const code = str(b.code);
+  if (!s.codes.has(code)) throw new HttpError(403, 'This party is not assigned to you.');
+  const party = s.parties.find((p) => p.code === code)!;
+
+  // a Marketing Executive always files under their own name; owners pick it
+  const own = INDENT.salesPeople.find((p) => p.toUpperCase() === u.name.toUpperCase()) || title(u.name);
+
+  if (req.method === 'GET') {
+    const enquiries = enquiriesFor(await readEnquiries(), party.name, c.id);
+    return {
+      enquiries,
+      options: {
+        firm: INDENT.firmOf[c.id], firms: INDENT.firms, salesPeople: INDENT.salesPeople, doers: INDENT.doers,
+        modes: INDENT.modes, locations: INDENT.locations, suppliers: INDENT.suppliers, salesPerson: u.owner ? '' : own,
+      },
+    };
+  }
+  if (req.method !== 'POST') throw new HttpError(405, 'Use GET or POST.');
+
+  if (b.action === 'enquiry') {
+    const e = {
+      firm: str(b.firm) || INDENT.firmOf[c.id],
+      party: party.name,
+      required: str(b.required).replace(/\s+/g, ' '),
+      salesPerson: u.owner ? str(b.salesPerson) : own,
+      mode: str(b.mode),
+      location: str(b.location),
+      doer: str(b.doer),
+    };
+    const missing = [
+      !INDENT.firms.includes(e.firm) && 'Firm Name', !e.required && 'Required', !e.salesPerson && 'Sales Person Name',
+      !INDENT.doers.includes(e.doer) && 'Doer Name', !INDENT.modes.includes(e.mode) && 'Mode of Communication',
+      !INDENT.locations.includes(e.location) && 'Location',
+    ].filter(Boolean);
+    if (missing.length) throw new HttpError(400, `Please fill: ${missing.join(', ')}.`);
+    const eq = await addEnquiry(e);
+    return { eq, msg: `Enquiry ${eq} sent to Surat Indent.` };
+  }
+
+  if (b.action === 'status') {
+    const eq = str(b.eq).toUpperCase();
+    const status = str(b.status).toUpperCase();
+    if (status !== 'YES' && status !== 'NO') throw new HttpError(400, 'Choose YES or NO.');
+    // only an enquiry of this party, and only once
+    const mine = enquiriesFor(await readEnquiries(), party.name, c.id).find((x) => x.eq.toUpperCase() === eq);
+    if (!mine) throw new HttpError(404, `${eq} is not an enquiry of ${party.name}.`);
+    if (mine.status) throw new HttpError(409, `${eq} is already marked ${mine.status}.`);
+    const supplier = status === 'YES' ? str(b.supplier) : '';
+    const rawQty = str(b.qty).replace(/,/g, '');
+    const qty = status === 'YES' ? Number(rawQty) : '';
+    if (status === 'YES') {
+      if (!supplier) throw new HttpError(400, 'Please choose the supplier.');
+      if (!rawQty || !Number.isFinite(qty as number) || (qty as number) <= 0) throw new HttpError(400, 'Please write the quantity as a number.');
+    }
+    await answerStep3({ eq, status, remark: str(b.remark), supplier, qty });
+    return { msg: status === 'YES' ? `${eq}: order received. The PO number comes within 5 minutes.` : `${eq}: marked as no order.` };
+  }
+
+  throw new HttpError(400, 'Unknown action.');
+});

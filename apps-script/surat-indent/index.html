@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Version pin ki hui hai. Bina version wale link se hamesha "latest"
+       aata hai - kal naya version aaye to form apne aap toot sakta hai. -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js@11.1.0/public/assets/styles/choices.min.css" />
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 20px; background-color: #faece7; color: #202124; }
+    .form-card { max-width: 640px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.12); border-top: 10px solid #e15b28; }
+    h1 { font-size: 24px; font-weight: normal; margin-top: 0; margin-bottom: 6px; color: #202124; }
+    .sub { font-size: 13px; color: #5f6368; margin-bottom: 20px; }
+    .form-group { margin-bottom: 24px; background: #fff; border: 1px solid #dadce0; padding: 20px; border-radius: 8px; }
+    label { font-size: 15px; font-weight: 500; display: block; margin-bottom: 10px; }
+    label span.req { color: #d93025; }
+    input[type="text"] { width: 100%; padding: 10px 0; border: none; border-bottom: 1px solid #dadce0; font-size: 14px; outline: none; box-sizing: border-box; }
+    input[type="text"]:focus { border-bottom: 2px solid #e15b28; }
+    select.plain { width: 100%; padding: 10px 0; border: none; border-bottom: 1px solid #dadce0; font-size: 14px; outline: none; background: #fff; box-sizing: border-box; }
+    select.plain:focus { border-bottom: 2px solid #e15b28; }
+    .btn-submit { background-color: #e15b28; color: white; border: none; padding: 10px 24px; font-size: 14px; border-radius: 4px; cursor: pointer; font-weight: 500; }
+    .btn-submit:hover { background-color: #c84c1f; }
+    .btn-submit:disabled { background-color: #e0b3a1; cursor: not-allowed; }
+    .btn-plain { background: #fff; color: #e15b28; border: 1px solid #e15b28; padding: 10px 24px; font-size: 14px; border-radius: 4px; cursor: pointer; font-weight: 500; }
+    .btn-plain:hover { background: #faece7; }
+    .msg { margin-bottom: 20px; padding: 12px 16px; border-radius: 4px; font-size: 14px; display: none; }
+    .msg.show { display: block; }
+    .msg-err { background: #fce8e6; color: #c5221f; border: 1px solid #f5b5b0; }
+    .field-err { color: #d93025; font-size: 12px; margin-top: 6px; display: none; }
+    .field-err.show { display: block; }
+    .hint { color: #5f6368; font-size: 13px; margin-top: 6px; }
+    /* ---- confirmation screen ---- */
+    .saved-head { background: #e6f4ea; border: 1px solid #a8dab5; border-radius: 8px; padding: 22px 24px; text-align: center; }
+    .saved-tick { width: 46px; height: 46px; line-height: 46px; border-radius: 50%; background: #137333; color: #fff; font-size: 26px; margin: 0 auto 12px; }
+    .saved-head h2 { margin: 0 0 4px; font-size: 20px; font-weight: 600; color: #137333; }
+    .saved-head p { margin: 0; font-size: 14px; color: #202124; }
+    .summary { width: 100%; border-collapse: collapse; margin-top: 22px; font-size: 14px; }
+    .summary caption { text-align: left; font-size: 13px; color: #5f6368; padding-bottom: 8px; }
+    .summary th { text-align: left; font-weight: 500; color: #5f6368; padding: 10px 12px 10px 0; width: 42%; vertical-align: top; border-bottom: 1px solid #e8eaed; }
+    .summary td { padding: 10px 0; border-bottom: 1px solid #e8eaed; word-break: break-word; }
+    .summary .empty { color: #9aa0a6; }
+    .after { margin-top: 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .after .note { font-size: 13px; color: #5f6368; }
+    /* ChoicesJS ko form ke look ke saath match karna */
+    .choices { margin-bottom: 0; }
+    .choices__inner { background: #fff; border: none; border-bottom: 1px solid #dadce0; border-radius: 0; padding: 6px 0 4px; font-size: 14px; min-height: auto; }
+    .choices.is-focused .choices__inner { border-bottom: 2px solid #e15b28; }
+    .choices[data-type*="select-one"] .choices__inner { padding-bottom: 4px; }
+    .choices__list--dropdown .choices__item--selectable.is-highlighted { background-color: #faece7; }
+  </style>
+</head>
+<body>
+  <div class="form-card">
+    <h1 id="pageTitle">Surat Indent Client FMS</h1>
+    <div class="sub" id="subLine">Nayi enquiry</div>
+    <div id="errMsg" class="msg msg-err"></div>
+
+    <!-- ============ ENQUIRY FORM ============ -->
+    <form id="eqForm" onsubmit="handleSubmit(event)">
+      <div class="form-group">
+        <label>Firm Name <span class="req">*</span></label>
+        <select id="firmName" class="plain">
+          <option value="">Choose</option>
+          <option value="BRIGHT PAPER">BRIGHT PAPER</option>
+          <option value="SHRI JAY AMBE ENTERPRISES">SHRI JAY AMBE ENTERPRISES</option>
+          <option value="SHRI JAY AMBE GODOWN">SHRI JAY AMBE GODOWN</option>
+        </select>
+        <div class="field-err" id="err_firmName">Firm name choose karein</div>
+      </div>
+      <div class="form-group">
+        <label>Party <span class="req">*</span></label>
+        <select id="partySelect">
+          <option value="">Choose</option>
+        </select>
+        <div class="field-err" id="err_party">Party choose karein</div>
+        <div class="hint" id="partyHint"></div>
+      </div>
+      <div class="form-group">
+        <label>Required <span class="req">*</span></label>
+        <input type="text" id="required" placeholder="Your answer" autocomplete="off">
+        <div class="field-err" id="err_required">Required likhein</div>
+      </div>
+      <div class="form-group">
+        <label>Sales Person Name <span class="req">*</span></label>
+        <select id="salesPerson" class="plain">
+          <option value="">Choose</option>
+          <option value="Suresh">Suresh</option>
+          <option value="Lokesh">Lokesh</option>
+          <option value="Narendra">Narendra</option>
+          <option value="Harsh">Harsh</option>
+        </select>
+        <div class="field-err" id="err_salesPerson">Sales person choose karein</div>
+      </div>
+      <div class="form-group">
+        <label>Doer Name <span class="req">*</span></label>
+        <select id="doerName" class="plain">
+          <option value="">Choose</option>
+          <option value="Vishal">Vishal</option>
+          <option value="Sunny">Sunny</option>
+          <option value="Dev">Dev</option>
+        </select>
+        <div class="field-err" id="err_doerName">Doer name choose karein</div>
+      </div>
+      <div class="form-group">
+        <label>Mode of Communication <span class="req">*</span></label>
+        <select id="mode" class="plain">
+          <option value="">Choose</option>
+          <option value="Through Message">Message</option>
+          <!-- pehle yahan value me do space the ("Through  Call") - wo sheet
+               me waise hi jaate the aur FMS ke lookup me match nahi karte the -->
+          <option value="Through Call">Call</option>
+          <option value="Through Visit">Visit</option>
+          <option value="Sample courier">Sample courier</option>
+        </select>
+        <div class="field-err" id="err_mode">Mode choose karein</div>
+      </div>
+      <div class="form-group">
+        <label>Location <span class="req">*</span></label>
+        <select id="location" class="plain">
+          <option value="">Choose</option>
+          <option value="SURAT">SURAT</option>
+          <option value="VAPI">VAPI</option>
+          <option value="VADODARA">VADODARA</option>
+          <option value="AHMEDABAD">AHMEDABAD</option>
+        </select>
+        <div class="field-err" id="err_location">Location choose karein</div>
+      </div>
+      <button type="submit" class="btn-submit" id="submitBtn">Submit</button>
+    </form>
+
+    <!-- ============ CONFIRMATION ============ -->
+    <div id="savedPanel" style="display:none">
+      <div class="saved-head">
+        <div class="saved-tick">&#10003;</div>
+        <h2>Enquiry saved</h2>
+        <p id="savedWhere"></p>
+      </div>
+
+      <table class="summary">
+        <caption id="savedCaption">Jo abhi bheja gaya:</caption>
+        <tbody id="savedRows"></tbody>
+      </table>
+
+      <div class="after">
+        <button type="button" class="btn-plain" id="newFormBtn">Nayi enquiry</button>
+        <span class="note">Ya ye tab band kar sakte hain.</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/choices.js@11.1.0/public/assets/scripts/choices.min.js"></script>
+  <script>
+  /* =========================================================
+     PARTY LIST
+     Nayi party add karni ho to is list me ek line jod dein.
+     ========================================================= */
+  var PARTIES = [
+  "7DAYS PACKAGING",
+  "A AND M PAPER WORKS (SJAE)",
+  "A H PACKING",
+  "A P INDUSTRIES",
+  "A.D.S PACKAGING",
+  "A.R.D.PACKAGING",
+  "A.R.PACKAGING",
+  "AABID GOURI",
+  "AAGAM PAPER TUBES",
+  "AAI SHREE KHODIYAR PACKAGING",
+  "AANCHAL CREATION",
+  "AANCHAL SILK MILLS",
+  "AANCHAL SILK MILLS (SJAE)",
+  "AARAV PRINTPACK INDUSTRIES",
+  "AARAV PRINTPACK INDUSTRIES (SJAE)",
+  "AARNA DUA",
+  "AARTH INDUSTRIES",
+  "AARTH INDUSTRIES (SJAE)",
+  "AARYA PRINT & PACK",
+  "AASTHA ENTERPRISE",
+  "AASTHA FASHION PVT LTD",
+  "AASTHA FASHION PVT LTD.",
+  "AASU GRAPHICS PRIVATE LIMITED",
+  "ABHIJEET LOHIYA",
+  "ABHISHEK DANEJ",
+  "ABHISHEK JOSHI",
+  "ABHISHEK MITTAL",
+  "ABHISHK BHAI (M)",
+  "ABINASH BHAI",
+  "ACCUPACK INDUSTRIES",
+  "ADARSH TEXTILES",
+  "ADS INDUSTRIES",
+  "AGARWAL PACKAGING INDUSTRIES",
+  "AIMS INDUSTRIES",
+  "AISHWARYA JAIN",
+  "AJAY AGARWAL",
+  "AJAY BHAI",
+  "AJAY CHAUHAN",
+  "AJAY GUPTA",
+  "AKASH BHAI",
+  "AKASH BHAI (M)",
+  "AKASH BHAI GAJERA",
+  "AKASH DYG & PTG MILLS PVT LTD",
+  "AKASH PATEL",
+  "AKLAVYA INDUSTRIES PRIVATE LIMITED",
+  "AKSHA PACKING",
+  "ALIM BHAI",
+  "ALKESH JADAV",
+  "ALOK KHANDELWAL",
+  "ALPINE CORRUGATORS PRIVATE LIMITED",
+  "AMANBHAI RITU CARTON",
+  "AMAR PACKAGING",
+  "AMAR SHARMA",
+  "AMBAJI SYNTEX PVT LTD",
+  "AMBICA TRADERS",
+  "AMIDEEP PACKAGING",
+  "AMIDEEP PAPER INDUSTRIES",
+  "AMIT DUA",
+  "AMIT JAGAD",
+  "AMIT JAIN",
+  "AMIT SETHIA",
+  "AMIT SHARMA",
+  "AMRITA ARTS PVT LTD",
+  "AMRITA ARTS PVT LTD (SJAE)",
+  "ANAF TRADERS",
+  "ANAND BHAI",
+  "ANAND KHAITAN",
+  "ANAND SOMANI",
+  "ANANT PACKAGING",
+  "ANANTA PACKAGING",
+  "ANAYRA ENTERPRISE",
+  "ANAYRA ENTERPRISE (SJAE)",
+  "ANGLOMONTO RESOURCE PVT LTD",
+  "ANGLOMONTO RESOURCES",
+  "ANIL BHAI",
+  "ANANT PRINT N PACK",
+  "ANIL FATHPURIYA",
+  "ANIL MEHTA",
+  "ANIL RUNGTA ART (M)",
+  "ANILBHAI",
+  "ANJANEYA CREATION",
+  "ANJANEYA CREATION (SJAE)",
+  "ANJANI NANDAN ENTERPRISE (SJAE)",
+  "ANKAN OFFSET PVT LTD",
+  "ANKAN OFFSET PVT LTD (SJAE)",
+  "ANKIT BHAI",
+  "ANKIT BHAI DALMIA",
+  "ANKIT CHAWLA",
+  "ANKIT LUKHI",
+  "ANKIT RISHIRAJ GUPTA",
+  "ANKLESHWAR ECO ENERGY LIMITED",
+  "ANKUR AGRAWAL",
+  "ANKUR ARORA",
+  "ANKUR BHAI",
+  "ANKUR BHAI (M)",
+  "ANKUR PROCESSORS PVT LTD.",
+  "ANNAPURNA TRADING",
+  "ANSH PRINTS",
+  "ANSH PRINTS (SJAE)",
+  "ANTRA ENTERPRISE",
+  "ANUPAMA INDUSTRIES",
+  "ANUPAMA PACKAGING INDUSTRIES",
+  "APARNA CREATION",
+  "APOLO PACKAGING",
+  "ARCHANA CREATION",
+  "ARCHANA CREATION (SJAE)",
+  "ARHAM PAPER PRODUCT",
+  "ARIF BHAI",
+  "ARIHANT BOTHRA",
+  "ARIHANT CREATION",
+  "ARIHANT ENTERPRISE",
+  "ARIHANT PACKAGING",
+  "ARIHANT TRADERS",
+  "ARIYA PACKAGING INDUSTRIES",
+  "ARMAAN INDUSTRIES P LTD.",
+  "ARNAV IMPEX",
+  "AROGYA TRADING & FINANCE LTD",
+  "ARPIT PATEL",
+  "ARUN BAGREE PIPODARA",
+  "ARUN BHAI",
+  "ARUN JINDAL",
+  "ARUN PRESS PVT LTD",
+  "ARUN PRESS PVT LTD (SJAE)",
+  "ARVIND VERMA",
+  "ASGARBHAI R.D PKNG",
+  "ASHAPURA ENTERPRISE",
+  "ASHAPURA TRADERS",
+  "ASHIF BHAI",
+  "ASHIRWAD PACK WELL INDUSTRIES",
+  "ASHISH BAGRECHA",
+  "ASHISH BHAI",
+  "ASHISH JAIN",
+  "ASHISH KHANDELWAL",
+  "ASHISH NARANG",
+  "ASHISH PACKAGING CORPORATION",
+  "ASHISH SHARMA",
+  "ASHISH SOMANI",
+  "ASHISH TAPURIAH",
+  "ASHOK BHAI",
+  "ASHOKA DYING AND PRINTING MILLS P.LTD",
+  "ASHUTOSH JAIN",
+  "ASHVIN BHAI",
+  "ASHWINI DIGITAL PRINTS",
+  "ASTRON PACKAGING LTD",
+  "ATUL BHAI",
+  "ATUL PUJARA",
+  "AUM CRAFT TECH",
+  "AUM CRAFT TECH PVT LTD.",
+  "AVADH PACKAGING",
+  "AVINASH BHAI (M)",
+  "AVINASH BHAI RAMA",
+  "AVIRAJ SAVALIYA",
+  "AVISHKAR PROCESSING MILLS PVT LTD",
+  "AYUB NIRBAN",
+  "AYUSH SANGANI",
+  "BABA PRINT & PACK",
+  "BABA PRINT & PACK (SJAE)",
+  "BALAJI ENTERPRIES",
+  "BALAJI ENTERPRISE",
+  "BALAJI ENTERPRISES",
+  "BALAJI PACKAGING",
+  "BALAJI PACKAGING.",
+  "BALAJI PAPER PRODUCTS",
+  "BANDIDHARI PACKWAY",
+  "BANSIDHAR PACKAGING",
+  "BANKE BIHARI ARTS",
+  "BANKE BIHARI ARTS (SJAE)",
+  "BANKE BIHARI OFFSET (SJAE)",
+  "BENCHMARK PRINT & PACK",
+  "BEST PROCESSORS PRIVATE LIMITED",
+  "BHAAVYA ECOPACK",
+  "BHAGYA LAXMI PACK CARE INDUSTRIES",
+  "BHAGYALAXMI ENTERPRISES",
+  "BHAGYALAXMI ENTERPRISES (SJAE)",
+  "BHAGYALAXMI SILK MILLS",
+  "BHAGYODAY PROCESS",
+  "BHASKAR SILK MILLS PVT. LTD.",
+  "BHATIA PACKAGING",
+  "BHAVYA CREATION",
+  "BHAVYA CREATION (SJAE)",
+  "BHAVYA PACKAGING",
+  "BHAVYA PACKAGING (SJAE)",
+  "BHOOMI MILL DECA & CENTER FINISH",
+  "BHOOMI TEX",
+  "BHOOMI TRADING",
+  "BLISS PRINT & PACK",
+  "BR PACKAGING",
+  "BRAHM (SJAE)",
+  "BRAHMANI METLON",
+  "BRIGHT PAPER",
+  "BROWN PACKWELL",
+  "CAMBAY FOODPAC LLP",
+  "CAMBAY TECHNOPACK PVT LTD",
+  "CAMBAY TECHNOPACK PVT LTD ( SJAE)",
+  "CARA DISPOSABLE COMPANY",
+  "CARA DISPOSABLE COMPANY (SJAE)",
+  "CARRYRITE PACKAGING SOLUTIONS PVT. LTD.",
+  "CHAHAL PACKAGING",
+  "CHAHAL PACKAGING (SJAE)",
+  "CHAMPION ENTERPRISES",
+  "CHANDAN INDUSTRIES",
+  "CHANDER MOHANLAL BANTHIA",
+  "CHHABRA CORRUGATERS",
+  "CHHABRA PAPER TUBE",
+  "CHINTAN PACKAGING",
+  "CHOPRA TRADERS",
+  "CHOPRA TRADERS (SJAE)",
+  "CHOUHAN PACKAGING",
+  "COLOUR GRAPHICS",
+  "COLOUR PRINT",
+  "CREATIVE CARDS",
+  "CREATIVE PRINTERS",
+  "CUPS AND TUBS PVT LTD.(SJAE)",
+  "DADU PROCESSORS PRIVATE LIMITED",
+  "DAMAN GANGA BOARD MILLS PRIVATE LIMITED",
+  "DEEPMALA DYEING AND PRINTING MILLS PVT LTD",
+  "DESIRE ENTERPRISES",
+  "DEV INDUSTRIES",
+  "DEVANSH TRADERS",
+  "DEVDEEP ENTERPRISE",
+  "DEVIKA PACKAGING",
+  "DEVIKA PACKAGING (SJAE)",
+  "DEVPRIYA PAPER PRODUCT",
+  "DEVPRIYA PAPER PRODUCT (SJAE)",
+  "DHANLAXMI COLOUR",
+  "DHARMESH SILK MILLS PVT LTD.",
+  "DHWANI PACKAGING",
+  "DIGITAL OFFSET",
+  "DIKSHA ENTERPRISE",
+  "DIPTI PACKAGING",
+  "DIVINE IMAGING",
+  "DOT COM PACKAGING",
+  "DOT GRAPHICS",
+  "DRASTI LIGNITE SERVICE",
+  "DURGA ENTERPRISES",
+  "DURGA FASHION HOUSE",
+  "DWARKESH PACKAGING INDUSTRY",
+  "EASY OFFSET",
+  "EASY OFFSET (SJAE)",
+  "EASY TYPESETTERS",
+  "EASY TYPESETTERS (SJAE)",
+  "ECO PACKAGING",
+  "ECO SAFE FOOD PACKAGING (SJAE)",
+  "ELYSIUM INDUSTRIES INDIA PRIVATE LIMITED",
+  "EMPOLI OFFSET PVT LTD",
+  "EMPOLI PAPER PRODUCTS",
+  "ENZAL CHEMICALS INDIA LTD",
+  "EURO INDIA FRESH FOODS LIMITED",
+  "EXCLUSIVE PAPERBOARD CORPORATION (SJAE)",
+  "FAMOUS PACK",
+  "FORTUNE PACK INDUSTRIES",
+  "FRIENDS PACKAGING",
+  "G H GOURI",
+  "G.R. CREATION",
+  "G.R. CREATION (SJAE)",
+  "GAJKESARI ENTERPRISES",
+  "GALAXE PRINTS",
+  "GANESH PACKAGING",
+  "GAURANGA INTERNATIONAL",
+  "GAYATRI PACKAGING",
+  "GAYATRI PAPER INDUSTRIES",
+  "GAYATRI TRADING CO",
+  "GEETA FASHION",
+  "GIFT WORLD",
+  "GIRIJA CRAFT PVT. LTD.",
+  "GIRIJA CRAFT PVT. LTD. (SJAE)",
+  "GLOBCON INDUSTRIES PVT LTD",
+  "GLOSSIAN POLY LLP",
+  "GLOBAL TRADELINK",
+  "GODSUN PACKAGING",
+  "GOKUL PACKAGING BOX",
+  "GOOD PRINTS",
+  "GOPI SALES CORPORATION",
+  "GOVARDHAN PACKAGING",
+  "GOVIND CARTONS CONTAINER",
+  "GOVIND TRADING COMPANY",
+  "GRACE PACKAGING",
+  "GRAFFIAS POLYMERS PRIVATE LTD",
+  "GREEN GOLD GLOBAL RESOURCES PVT LTD",
+  "GREENCHILLI PACKAGING PVT.LTD",
+  "GULMOHAR ENTERPRISES",
+  "GULMOHAR ENTERPRISES (SJAE)",
+  "GULSHAN PRINTS (P) LTD.",
+  "GURUKRUPA ART",
+  "HARISH PACKERS",
+  "HARIKRISHNA COAL",
+  "HARIOM PAPER PRODUCTS",
+  "HARSHAD BHAI",
+  "HARSHAD DYEING & PRINTING MILLS PVT LTD",
+  "HASHVIRA PROCESSOR",
+  "HATEX PRINTS",
+  "HEERZANKHI CREATION",
+  "HI TECH PAPERS",
+  "HINDUSTAN PAPER INDUSTRIES",
+  "HONEST PACKAGING",
+  "HRIDHAN PACKAGING",
+  "HUM AUR AAP GRAPHICS",
+  "I KHODAL PACKAGING",
+  "IBR PACKAGING",
+  "ICILON INDUSTRIES",
+  "IDEAL GRAPHICS",
+  "IDEAL GRAPHICS (SJAE)",
+  "INCH TRADE PVT LTD",
+  "INCH TRADE PVT LTD (SJAE)",
+  "INDIRA CREATION",
+  "INDIRA CREATION (SJAE)",
+  "INDO PACK CORPORATION (SJAE)",
+  "INK WAVEZ",
+  "INSTANTLY YOURS INC.",
+  "J K PACKAGING",
+  "J K TEXBOND PRIVATE LIMITED",
+  "J R FOODS AND BEVERAGES",
+  "JAGDAMBA CREATION",
+  "JAGDAMBA CREATION (SJAE)",
+  "JAGDAMBA PAPER CORPORATION",
+  "JAGDAMBA PAPER CORPORATION OUT",
+  "JAGDAMBA PAPER PRODUCT",
+  "JAGDAMBAA PAPER CORPORATION",
+  "JAI KAPISH ENTERPRISES",
+  "JAIN OFFSET PRINT",
+  "JAIN OFFSET PRINT (SJAE)",
+  "JAISAL SILK MILLS PVT LTD",
+  "JAMBHANI PRINT AND PACK",
+  "JANIT ENTERPRISE",
+  "JASKA PACKAGING",
+  "JAY AMBE PACK INDUSTRIES",
+  "JAY AMBE PAPER",
+  "JAY AMBE TRADERS",
+  "JAY AMBEY CORRUGATORS",
+  "JAY AMBEY TRADERS",
+  "JAY BAHUCHAR GRAPHICS",
+  "JAY BHARAT ENTERPRISE (HAZIRA)",
+  "JAY BHARAT ENTERPRISE (KRIBHCO)",
+  "JAY BHAVANI PACKAGING",
+  "JAY CREATION",
+  "JAY JALARAM PACKAGING",
+  "JAY PACKAGING",
+  "JAY RADHA PAPER MART",
+  "JAY TULSI",
+  "JAY TULSSI",
+  "JENCY ENTERPRISE",
+  "JISHA PACKAGING PVT LTD",
+  "JL BOXWORKS",
+  "JP FUEL ENERGY",
+  "JSK CREATION",
+  "JSK CREATION (SJAE)",
+  "JYOTI ENTERPRISE",
+  "K D ART",
+  "K.K.PACKAGING",
+  "KAAGAZ PRESS LLP",
+  "KABIR PACKAGING",
+  "KABRA PLASTICS LTD",
+  "KADAR BHAI",
+  "KALASH PACKAGING",
+  "KAILASH PACKWELL",
+  "KAIWAL PACKAGING",
+  "KAIWAL PAPER INDUSTRIES",
+  "KALYANI CARTON PVT LTD",
+  "KAMA PRINT N PACK",
+  "KAMA PRINT N PACK (SJAE)",
+  "KANAM PAPER LLP",
+  "KANHAIYA PROCESSORS PVT LTD",
+  "KANISHK CORPORATION",
+  "KAPIL PACKAGING",
+  "KARTIK DYEING & PRINTING MILLS PVT.LTD",
+  "KARTIK TRADERS",
+  "KAYAAN PRINTS PVT LTD.",
+  "KD SON GREEN PACK INDUSTRIES",
+  "KESARI PACKZ",
+  "KESHAR BOX",
+  "KESHAR PACKAGING",
+  "KESHAV MADHAV PACKAGING PVT LTD",
+  "KESHAV PACKAGING",
+  "KESHAV PAPER PACK",
+  "KESHAV PAPER PACK.",
+  "KHALSA ART",
+  "KHALSA PACKAGING",
+  "KHANDELWAL BROTHERS",
+  "KHANDELWAL OFFSET PRINTERS (SJAE)",
+  "KHATUSHYAM PRINTER",
+  "KHODAL DIAMOND",
+  "KI PACKAGING PRIVATE LIMITED (SJAE)",
+  "KIARA MILLS PRIVATE LIMITED",
+  "KIRAN PACKAGING",
+  "KIRAN TRADING CO",
+  "KIRTAN PAPER DISH",
+  "KIRTAN PAPER DISH AND TRADING",
+  "KOTTEX INDUSTRIES PVT LTD",
+  "KRAFT PACKAGING",
+  "KRISHNA ENTERPRISES",
+  "KRISHNA GRAPHICS",
+  "KRISHNA KALA TRADERS",
+  "KRISHNA PACKAGING",
+  "KRISHNA PACKWELL",
+  "KRISHNA PAPER PRODUCTS (SJAE)",
+  "KRISHNA PRINT & PACK",
+  "KRISHNA PRINT AND PACK",
+  "KRISHNA PROCESS",
+  "KRISHNA SILK MILLS",
+  "KUMAR PACKAGING",
+  "KUNWAR ENTERPRISE",
+  "KUSHAL PAPERS",
+  "KUSHAL SALES CORPORATION",
+  "KUSUM CREATION",
+  "KWALITY PULP AND PAPER MILLS",
+  "KYS PACKAGING",
+  "L N TRADING CO",
+  "L.AMRATLAL GONAWALA & SONS",
+  "LABDHI CREATION",
+  "LABDHI ENTERPRISE",
+  "LAVANGWALA INDUSTRIES",
+  "LAVANYA CREATION",
+  "LAVANYA CREATION (SJAE)",
+  "LAXMI CREATION",
+  "LAXMI CREATION (SJAE)",
+  "LAXMI TUBE",
+  "LEO COAL",
+  "LOTUS PACKAGING",
+  "M D CREATION",
+  "M K ENTERPRISE",
+  "M K PACKAGING",
+  "M N TRADING COMPANY",
+  "M.J.A. PACKAGING",
+  "M2R CORRUGATION PVT LTD",
+  "MAA BHAGWATI CREATION",
+  "MAA BHAGWATI CREATION (SJAE)",
+  "MAA PACKAGING",
+  "MAA UMIYA ENTERPRISE",
+  "MADHAV PRINTERS",
+  "MADHAV PRINTERS (SJAE)",
+  "MADHUPRIYA FASHION PVT LTD",
+  "MADHUSUDAN PACKWELL",
+  "MADHUSUDAN PACKWELL (SJAE)",
+  "MADHUSUDHAN PACKAGING",
+  "MAGNUM PACKSOL",
+  "MAHALAXMI FIBERS PVT LTD",
+  "MAHALAXMI OFFSET",
+  "MAHAVEER PACKAGING",
+  "MAHAVEER INDUSTRIES",
+  "MAHAVIR DYENG AND PRINTING MILLS PVT LTD",
+  "MAHAVIR ECO PROJECTS PVT LTD.",
+  "MAHAVIR ENTERPRISE",
+  "MAHAVIR ENTERPRISE (SJAE)",
+  "MAHESH DYEING AND PRINTING MILLS PVT LTD.",
+  "MANISA DYING AND PRINTING WORKS PVT LTD",
+  "MANISH DYEING AND PRINTING MILLS P. LTD.",
+  "MANISHA PRINTERS",
+  "MANJRI DYEING AND PRINTING WORKS PVT LTD",
+  "MANJU DYEING AND PTG MILL PVT.LTD",
+  "MANNISHAA ENTERPRISE",
+  "MANNISHAA ENTERPRISE (SJAE)",
+  "MANSI ENTERPRISE",
+  "MANSI ENTERPRISE (SJAE)",
+  "MANTONE PRINTPACK PRIVATE LIMITED",
+  "MANTRA PACKAGING",
+  "MANYA PACK POINTT",
+  "MANYA PACK POINTT (SJAE)",
+  "MANYA PRINT & PACK",
+  "MARUTI CORPORATION",
+  "MARUTI ENTERPRISE",
+  "MARUTI NANDAN ENTERPRISE",
+  "MARUTI NANDAN ENTERPRISE (SJAE)",
+  "MARUTI NANDAN TEXFEB",
+  "MARUTI PACKAGING ( RAVI )",
+  "MARUTI PACKAGING (MAHESH )",
+  "MATRIKA PACKAGING",
+  "MAURYA KHUSHI PACKAGING",
+  "MAXICCORR SOLUTIONS PRIVATE LIMITED",
+  "MAYUR PACKAGING",
+  "MEET INDUSTRIES",
+  "MEHER ENTERPRISE",
+  "METCOLOR PRESS",
+  "METRO BIO PACK INDIA PRIVATE LIMITED",
+  "METRO PRINTERS",
+  "METRO TECH",
+  "MICROBASE GRAPHICS (SJAE)",
+  "MIHIT INDUSTRIES",
+  "MILLENNIUM PACKAGINGS",
+  "MISSQUEEN",
+  "MITRO BIO PACK INDIA PRIVATE LIMITED",
+  "MODERN PACK CARE INDUSTRIES",
+  "MODERN PAPER PRINTERS",
+  "MOMAJI PACK CARE INDIA",
+  "MOMAJI PAPER PRODUCT",
+  "MOONTEX DYEING & PRINTING WORKS",
+  "MR CUP",
+  "MUKUL JAMSONS LLP",
+  "MULTI PACK INDUSTRIES",
+  "MURLIDHAR TEX PRINTS PRIVATE LIMITED",
+  "MURLIWALA DYG AND PTG MILLS PVT.LTD.",
+  "NANAK GRAPHIC",
+  "NANAK PACKAGING",
+  "NANAK PROPACK PRIVATE LIMITED",
+  "NAND GOPAL ART",
+  "NAND GOPAL CREATION",
+  "NATIONAL TRADING CO",
+  "NATRAJ INDUSTRIES",
+  "NAVIN CORRUGATORS",
+  "NAVIN CORRUGATORS (A UNIT OF AMBICA SYNTEX P LTD.)",
+  "NAVJEEVAN CORPORATION",
+  "NAVJIVAN SYNTHETICS",
+  "NAVKAR PRINT AND PACK",
+  "NEAMAH PACKAGING SOLUTIONS",
+  "NEMLAXMI BOOKS INDIA PRIVATE LIMITED",
+  "NEW BHARAT DYEING & PRINTING MILLS",
+  "NEW RAJ PACKAGING",
+  "NEW SAI GRAPHICS",
+  "NEXA PROCESSORS PVT LTD",
+  "NIHARIKA CORRUGATED PACKAGING",
+  "NIHIJA",
+  "NIKITA PACKAGING",
+  "NIKUNJ INDUSTRIES",
+  "NILKANTH PACK CARE",
+  "NILKANTH PACKAGING",
+  "NILU OFFSET (SJAE)",
+  "NIMBUS PACKAGING LLP",
+  "NIMBUS PACKAGING LLP (SJAE)",
+  "NOBLE PAPERS",
+  "NOBLE PAPERS (SJAE)",
+  "NUTAN PACKAGING",
+  "OM CREATION",
+  "OM ENTERPRISE",
+  "OM SAI ENTERPRISE",
+  "OM VISHNU OFFSET",
+  "OMKAR CORPORATION",
+  "PACKING SOLUTIONS",
+  "PACKSCAPE VENTURES PVT LTD (SJAE)",
+  "PACKSCAPE VENTURES PVT.LTD",
+  "PACKWAVE INDUSTRIES",
+  "PACMONT INDUSTRIES",
+  "PALAV SYNTETICS",
+  "PAPER CRAFT",
+  "PAPER DOM",
+  "PAPER PACKERS (SJAE)",
+  "PAPYRUS PAPER PRODUCTS",
+  "PAR PACK",
+  "PARTH PRINT PACK",
+  "PARA AMRUT GRAPHICS (SJAE)",
+  "PARAGON PRINT PACK",
+  "PARMESHWAR PACKAGING",
+  "PARSHWA PRINTERS",
+  "PARTH ENTERPRISE",
+  "PATEL POLYMERS",
+  "PATIDAR PACKAGING",
+  "PC INTERNATIONAL",
+  "PERFECT PRINTING PRESS",
+  "PHOENIX INDUSTRIES",
+  "PIGEON TEXTILE PROCESSORS",
+  "PIONEER SYNTEX",
+  "PIXEL POINT",
+  "PIYUSH CORROPACK",
+  "POOJA PACKAGING (SJAE)",
+  "POONAM AGENCIES",
+  "POONAM PROCESSORS PVT LTD.",
+  "POPULAR PACKAGERS",
+  "POPULAR PACKAGERS (SJAE)",
+  "PRABHJI FASHION",
+  "PRABHU PACKAGING",
+  "PRAGATI CORRUGATED INDUSTRIES",
+  "PRAGATI GLASS & INDUSTRIES PVT. LTD.",
+  "PRAGATI LABEL HOUSE",
+  "PRAKASH CORRUGATORS",
+  "PRATHMESH ENTERPRISE",
+  "PRATIBHA PRINT SOLUTIONS",
+  "PRATIK PROCESSORS PRIVATE LIMITED",
+  "PRAYAN PACKAGING INDUSTRIES",
+  "PRIME PACKERS",
+  "PRINCE PACKING",
+  "PRINCE TRADERS",
+  "PRINTMAN",
+  "PRINTOVIA",
+  "PRINTWELL OFFSET (SJAE)",
+  "PRISHA CREATION",
+  "PRIYA DYEING & PRINTING MILL PVT LTD",
+  "PRIYA PACKAGING",
+  "PRIYANSH ART",
+  "PRIYANSH ART (SJAE)",
+  "PROWEAR",
+  "PUJARA ENTERPRISE",
+  "PUJARA ENTERPRISE (SJAE)",
+  "PUNARV SOLUTIONS LLP",
+  "PUREPOUR PACKAGING",
+  "PURNIMA ENTERPRISES",
+  "PURNIMA ENTERPRISES (SJAE)",
+  "QUALITY PACKAGING",
+  "QUALITY PACKAGING(SJAE)",
+  "QUALITY THERMOPACK AND INSULATION INDUSTRIES",
+  "R D PACKAGING",
+  "R D PACKAGING (RAVI BHAI )",
+  "R K JAJOO ENTERPRISE",
+  "R R PACKAGING (SHIVAM BHAI)",
+  "R V ENTERPRISES",
+  "R.G.DESAI INDUSTRIES",
+  "R.R.PACKAGING",
+  "R.V.IMPEX",
+  "R.Z. ENTERPRISE",
+  "RADHA RAMAN PACKAGING INDUSTRIES",
+  "RADHAMOHAN D&P MILLS P LTD",
+  "RADHAMOHAN FABTEX PRIVATE LIMITED",
+  "RADHE RADHE CORRUGATERS",
+  "RADHEKRISHNA PACKAGING",
+  "RADHEY GOVIND ENTERPRISE",
+  "RADHEY GOVIND ENTERPRISE (SJAE)",
+  "RADHEY KRISHNA TERENE PVT LTD.",
+  "RADHEY RADHEY DYEING & PRINTING MILLS",
+  "RADHIKA PRINTS PVT LTD",
+  "RAGHAV CREATION",
+  "RAGHAV FASHIONS PVT LTD",
+  "RAGHAV TRADING CO",
+  "RAGHAV TRENDZ",
+  "RAGHUVEER PACKAGING",
+  "RAHUL COAL INDIA PVT. LTD.",
+  "RAJ INDUSTRIES",
+  "RAJ PACK INDUSTRIES",
+  "RAJ PACKAGING",
+  "RAJ PACKAGING.",
+  "RAJ PACKRAFT INDUSTRIES",
+  "RAJ PACKTECH PRIVATE LIMITED",
+  "RAJHANS POLY PRINTS PVT LTD",
+  "RAJKAMAL ENTERPRISE",
+  "RAJSHREE PAPER PRODUCTS",
+  "RAM KRISHNA PROCESS",
+  "RAM KUMAR",
+  "RAMA PACKAGING",
+  "RAMDEV PACKAGING",
+  "RAMESHAWARI TEXTILES",
+  "RAMESHWAR PROCESS",
+  "RAMJI BOARD & PAPER MILL PVT.LTD.",
+  "RANAWAT ENTERPRISE",
+  "RANGAM CREATION PRIVATE LIMITED",
+  "RANGAM CREATION PRIVATE LIMITED (SJAE)",
+  "RANGANI PACKAGING",
+  "RANGOLI ARTS",
+  "RANISATI PACKAGING",
+  "RANISATI PACKAGING INDUSTRIES",
+  "RASHMI CREATION",
+  "RAVI EXPORTS LTD",
+  "RAVIRAJ SAREES PVT LTD.",
+  "RAWALWASIA TEXTILE INDUSTRIES PVT LTD.",
+  "RAYZONE GRAPHICS",
+  "RAYZONE GRAPHICS (SJAE)",
+  "REBAA PACKAGING",
+  "RED ARTWORKS PRIVATE LIMITED",
+  "RED COIN PAPER PRODUCT",
+  "REDBOX",
+  "REPUTE CREATION",
+  "RESHAM ARTS",
+  "REVIVAL PAPER MILL (P) LTD.",
+  "RICHA CREATION (CASH)",
+  "RICHA CREATION (CREDIT)",
+  "RICHA CREATION (SJAE)",
+  "RIDDHI SIDDHI PRINTS PVT LTD",
+  "RIDDHI SIDDHI PRINTS PVT LTD UNIT-1",
+  "RIDDHI SIDDHI PRINTS PVT LTD UNIT-2",
+  "RIDDHI SIDDHI PROCESSOR",
+  "RINA & CO.",
+  "RINA DYEING AND PRINTING WORKS",
+  "RITA DYEING AND PRINTING MILLS PVT LTD",
+  "RITU CARTONS",
+  "RIVER VELLY ENTERPRISE",
+  "RIYA ENTERPRISES",
+  "ROHIT SHAH",
+  "ROLTONN PACKAGING SOLUTION",
+  "ROLTONN PACKAGING SOLUTION (SJAE)",
+  "RONAK PAPER PRODUCTS",
+  "ROYAL GAN THRREAD",
+  "ROYAL KING",
+  "ROYAL PACKAGING",
+  "ROYAL PACKGING INDUSTRIES",
+  "ROYAL PACKING",
+  "ROYAL TUBES",
+  "RUCHI GRAPHICS",
+  "RUDRA PACKAGING",
+  "RUDRAKSHA ENTERPRISE",
+  "RUHANI ART",
+  "RUHANI ART (SJAE)",
+  "RUSHABH PRINTERS PVT LTD",
+  "RUSHABH PRINTERS PVT LTD (SJAE)",
+  "SHREE NATHJI PRINT-O-PACK",
+  "SHRI SANWARIYA CREATION",
+  "S & S PACKAGING",
+  "S K ENTERPRISE",
+  "S K ENTERPRISE (SJAE)",
+  "S K INDUSTRIES",
+  "S K TEXFEB",
+  "S R PACKAGING",
+  "S S GRAPHIC",
+  "S S TRADERS",
+  "S V INDUSTRIES",
+  "S V INTERNATIONAL",
+  "S V PACKAGING",
+  "S.K.CORPORATION",
+  "S.M.G.ENTERPRISE",
+  "SACHIN CORRUGATORS AND PRINTERS PVT LTD",
+  "SACHIN DYEING AND PRINTING MILL PVT LTD.",
+  "SADGURU PACKAGING",
+  "SAHAJANAND ENTERPRISE",
+  "SAHAJANAND ENTERPRISE (SJAE)",
+  "SAI AMRUT PACKAGING",
+  "SAI PACKAGING",
+  "SAI PACKAGING.",
+  "SHARVEEL PACK PVT LTD",
+  "SAISWARAM TRADELINKS PVT LTD.",
+  "SAKAMBHARI PROCESSORS PVT LTD.",
+  "SAKSHI CREATION",
+  "SAKSHI CREATION (SJAE)",
+  "SAKSHI POLYMERS",
+  "SAKSHI PROCESSORS PVT LTD",
+  "SALONI ENTERPRISE",
+  "SAMAY ENTERPRISE",
+  "SAMBHAV IMPEX",
+  "SAMBHAV IMPEX (SJAE)",
+  "SAMRAT VELVETS LLP.",
+  "SAMVED ENTERPRISE",
+  "SANCHAL ENTERPRISE",
+  "SANJOO DYEING AND PRINTING MILLS PRIVATE LIMITED",
+  "SANSKRUTI PROCESSORS PVT LTD.",
+  "SAPNA LABEL HOUSE",
+  "SAPNA SALES AGENCY",
+  "SARATHI PACKAGING",
+  "SARDAR PACK",
+  "SARDAR SOLUTIONS PVT LTD",
+  "SARDAR PACKAGING",
+  "SARDAR PACKWELL PRIVATE LEMITED",
+  "SARDAR PEK",
+  "SAROVAR PRINT N PACK",
+  "SAROVAR PRINT N PACK (SJAE)",
+  "SARTHAK PACKAGING",
+  "SAT ENTERPRISE",
+  "SATADHAR BRICKS",
+  "SAVERA CARTOON",
+  "SAVERA PACKAGIND INDUSTRIES.",
+  "SAVERA PACKAGING (JAVED BHAI)",
+  "SAVERA PACKAGING INDUSTRIES",
+  "SAVERA PACKWELL",
+  "SAVERA PAPER BOX",
+  "SAVERA PAPER SALES",
+  "SAWARIYA PRINT AND PACK",
+  "SAWARIYA PRINT AND PACK (SJAE)",
+  "SETH PAPCONE PVT LTD",
+  "SHAH PACKWELL INDUSTRIES",
+  "SHAN TEXTILES PVT LTD",
+  "SHANKAR GIR OLIA SILK MILLS PVT LTD.",
+  "SHANTI CORRUGATORS",
+  "SHANTI ENTERPRISE",
+  "SHANTI PRAKASH DYE & PTG.MILLS (P) LTD.",
+  "SHAPES AND CUBES PACKAGING PVT. LTD.",
+  "SHARDA PRINT N PACK",
+  "SHASHWAT PACKAGING",
+  "SHASHWAT PACKAGING (SJAE)",
+  "SHASHWAT PAPER AND PRINT",
+  "SHASHWAT PAPER AND PRINT (SJAE)",
+  "SHEENA SAREES",
+  "SHIV ENTERPRISE",
+  "SHIV PACKAGING",
+  "SHIV SHAKTI PACKAGING",
+  "SHIV SHAKTI TEXTILES",
+  "SHIV TRADERS",
+  "SHIVAJI PRINTING PRESS",
+  "SHIVAM ENTERPRISE",
+  "SHIVAM GRAPHICS",
+  "SHIVAM PACKAGING",
+  "SHIVAY ENTERPRISE",
+  "SHIVAY PACKAGING INDUSTRIES",
+  "SHIVSHAKTI POLYFILMS PRIVETE LIMITED",
+  "SHREE AMBE CORRUGATORS",
+  "SHREE AMBE ENTERPRISE",
+  "SHREE AMBE ENTERPRISE (SJAE)",
+  "SHREE AMBE PRINT N PACK",
+  "SHREE ASTVINAYAK IMPEX",
+  "SHREE AVDHOOT PAPER CO",
+  "SHREE BALAJEE CORPORATION",
+  "SHREE BALAJEE TRADERS",
+  "SHREE BALAJI CORPORATION",
+  "SHREE BALAJI ENTERPRISE",
+  "SHREE BALAJI PROCESSORS",
+  "SHREE BALAJI TRADING",
+  "SHREE BALAJI UDYOG",
+  "SHREE BHAGYLAXMI ENTERPRISE",
+  "SHREE COAL IMPEX PVT. LTD.",
+  "SHREE CORPORATION",
+  "SHREE CREATION",
+  "SHREE CREATION (SJAE)",
+  "SHREE DURGA PRINT PACK",
+  "SHREE GAJANAD PACKAGING",
+  "SHREE GANESH PACKING",
+  "SHREE GHANSHYAM PACKAGING",
+  "SHREE HARI COAL CORPORATION",
+  "SHREE HARI ENTERPRISES",
+  "SHREE HARI ENTERPRISES (SJAE)",
+  "SHREE HARI PACKAGING",
+  "SHREE HARI PROCESSORS",
+  "SHREE JAGDAMBA DYG AND PTG MILLS P LTD",
+  "SHREE KRISHNA PACKAGING",
+  "SHREE KRISHNA PAPER (SJAE)",
+  "SHREE LABDHI CREATION",
+  "SHREE LABDHI CREATION (SJAE)",
+  "SHREE LAXMIPATI TEXTILE",
+  "SHREE MAHADEV INDUSTRIES",
+  "SHREE MAHALAXMI PRINTING PRESS",
+  "SHREE MAHAVIR PACKAGING",
+  "SHREE MAHAVIR TIMBERS",
+  "SHREE MDG PRINT SOLOTION",
+  "SHREE NATHJI PACKAGING",
+  "SHREE NAVEEN SILK MILLS PVT LTD",
+  "SHREE NIDHI REEL MAKERS",
+  "SHREE NILKANTH PACKAGING",
+  "SHREE NILKANTH PRINT & PACK",
+  "SHREE OFFSET",
+  "SHREE OFFSET (SJAE)",
+  "SHREE PRAMUKH PACKAGING",
+  "SHREE RADHA KRISHNA ENTERPRISE",
+  "SHREE RADHA KRISHNA ENTERPRISE (SJAE)",
+  "SHREE RADHE PAPERS",
+  "SHREE RAM CORRUGATORS",
+  "SHREE RAM CORRUGATORS (UDHNA)",
+  "SHREE RAM PACKAGING INDUSTRIES",
+  "SHREE SAI ART",
+  "SHREE SAI ART (SJAE)",
+  "SHREE SAI ENTERPRISE",
+  "SHREE SAI ENTERPRISE (SJAE)",
+  "SHREE SAI PACKAGING",
+  "SHREE SALASAR CREATION PVT LTD",
+  "SHREE SANT KRUPA SILK MILLS PVT LTD",
+  "SHREE SHIV SAI PACKAGING",
+  "SHREE SHIV SHAKTI ENTERPRISE",
+  "SHREE SHYAM GRAPHICS",
+  "SHREE SHYAM GRAPHICS (SJAE)",
+  "SHREE SHYAM TRADERS",
+  "SHREE STAR PACKAGING IND",
+  "SHREE SURYA PACKAGING",
+  "SHREE SWAROOP CREATION",
+  "SHREE SWAROOP CREATION (SJAE)",
+  "SHREE SWASTIK TRADERS",
+  "SHREE USHA PRINT & PACK",
+  "SHREE VALLABH CRAFT TECH INDUSTRIES",
+  "SHREE VARDHMAN TRADERS",
+  "SHREE VARDHMAN TRADERS (SJAE)",
+  "SHREE VASUDEV PROCESSORS PVT LTD",
+  "SHREE VINAYAK PACKAGING",
+  "SHREEJEE PRINT AND PACK",
+  "SHREEJI ENTERPRISE",
+  "SHREEJI ENTERPRISES",
+  "SHREEJI GRAPHIC",
+  "SHREEJI PACKAGING.",
+  "SHREEJI TRADING CO (SJAE)",
+  "SHREYA PRINT PVT LTD",
+  "SHRI HARI PACKAGING",
+  "SHRI JAY AMBE ENTERPRISES",
+  "SHRI JAY AMBE GODOWN OUT",
+  "SHRI MAHADEV SILK MILLS PVT. LTD.",
+  "SHRI NARAYAN DYING AND PRINTING MILLS",
+  "SHRI RAM PACKAGING",
+  "SHRI SHIV SHAKTI ENTERPRISE",
+  "SHRINATHJI PACKAGING",
+  "SHYAM BABA PRINTERS",
+  "SHYAM KUMAR",
+  "SIDDHI VINAYAK PACKAING",
+  "SIDDHI VINAYAK POLY PACK",
+  "SIDDHI VINAYAK TRADERS",
+  "SINGHVI PROCESSORS P LTD",
+  "SIP PACKAGING",
+  "SITARAM PRINTS PVT. LTD.",
+  "SMART EDGE PACKAGING",
+  "SMB PAPER BOX",
+  "SNEH PACKAGING INDUSTRIES",
+  "SOHIL TRADERS",
+  "SQUARE PACKWELL",
+  "SR PROCESSOR",
+  "SRI MADHAV PACKAGING",
+  "SRI SHANTI OFFSET",
+  "SRI SHANTI OFFSET (SJAE)",
+  "SRI SHYAM PACKAGING INDUSTRIES",
+  "STEELWOOD",
+  "SUBHASHISH PAPER PRODUCTS PVT LTD (SJAE)",
+  "SUCHITRA DYEING & PRINTING MILLS PVT LTD.",
+  "SUDERSHAN PRINTERS PVT. LTD. (SJAE)",
+  "SUDHA DYEING & PRINTING MILLS PVT. LTD.",
+  "SUMAN PACKAGING",
+  "SUMAN POLY SILK PRIVATE LIMITED",
+  "SUMEET SILK MILLS",
+  "SUNDARAM INDUSTRIES",
+  "SUNDARAM PAPER PRODUCTS PVT LTD",
+  "SUNITA DYEING MILLS (P) LTD",
+  "SUNNIDHI PROCESSORS LIMITED",
+  "SUNNY GRAPHICS",
+  "SUNNY INDUSTRIES",
+  "SUNRISE DYEING AND PRINTING MILLS PVT.LTD",
+  "SUNRISE STATIONERY",
+  "SUPREME KRAFT PVT LTD",
+  "SUPERIO",
+  "SURAT PACKAGING",
+  "SURYANSH PRATHAM INDUSTRIES PVT LTD.",
+  "SURYANSH PRATHAM INDUSTRIES PVT LTD. (SJAE)",
+  "SWARAJ PACKAGING",
+  "SWARAJ PACKAGING (UDHNA)",
+  "SWARAJ SYNTEX PVT. LTD",
+  "SWASTIK SILK MILLS",
+  "SWAYAM ENTERPRISE",
+  "SWETA ARTS",
+  "TAPTI ENTERPRIES",
+  "TBF PACKAGING",
+  "TEC ENTERPRISE",
+  "TEJORITA PRODUCTIONS",
+  "TEJORITA PRODUCTIONS (SJAE)",
+  "TELI INDUSTRIES",
+  "TERRAPAK SOLUCTION LLP.",
+  "TEXSTILE EXPORT",
+  "THE BOX FACTORY",
+  "THINK PACK ENTERPRISE",
+  "THINK PACK INDUSTRIES",
+  "TIRUPATI CORPORATION",
+  "TIRUPATI PACKAGING INDUSTRIES",
+  "TRIDENT PAPER BOX INDUSTRIES",
+  "TRINITY ENTERPRISE",
+  "TRISHAAN PAPER PRODUCTS",
+  "TULSI ART",
+  "TULSI BAGS",
+  "TULSI CREATION",
+  "TULSI CREATION (SJAE)",
+  "TULSI ENTERPRISES",
+  "TULSI ENTERPRISES (SJAE)",
+  "TULSI NX",
+  "TULSI PACK CARE INDUSTRIES",
+  "TULSI PACKAGING",
+  "TULSI PAPER MILLS PVT LTD.",
+  "U-ART",
+  "UJASH ENTERPRISE",
+  "UKAY ALLIED INNOVATOR PRIVATE LIMITED",
+  "UKAY INDUSTRIES",
+  "UMA PRINT N PACK",
+  "UNIQUE COAL CORPORATION",
+  "UNIQUE LINE ART",
+  "UNIQUE PRINTS",
+  "UNIQUE LINE ART (SJAE)",
+  "UNITED PRINTERS",
+  "UNITED PRINTERS (SJAE)",
+  "UNITY PACKAGING",
+  "UNIVERSAL COAL ENTERPRISE",
+  "UNIVERSAL PACKAGING",
+  "V R TRADING",
+  "V.RUNGTA ART PROCESSORS INDIA PVT.LTD.",
+  "VAIBHAV PAPER & BOARDS PRIVATE LIMITED",
+  "VAIDEHI PRINT AND PACK",
+  "VAIDEHI PRINT AND PACK (SJAE)",
+  "VAISHALI SILK MILLS PVT LTD.",
+  "VALSON INDUSTRIES LTD.",
+  "VALSON POLYESTER PVT LTD",
+  "VANDANA ENTERPRISES",
+  "VAPI ECO ENERGY LTD",
+  "VARDHMAN FASHION",
+  "VARDHMAN PACK CARE",
+  "VARDHMAN PACKAGE",
+  "VARDHMAN PACKAGING",
+  "VARDHMAN PRINTERS",
+  "VARDHMAN PRINTERS (SJAE)",
+  "VARNI PACKAGING",
+  "VARNI WOOD & PAPER PACKAGING PRIVATE LIMITED",
+  "VARSHIDAN CREATION",
+  "VARUN ENTERPRISES",
+  "VARUN TEXTILE MILLS",
+  "VATSALYA PAPER INDUSTRIES LLP",
+  "VEDANT POLYFAB",
+  "VEER PRABHU PRINTS PVT LTD",
+  "VIANA PACKAGING (SJAE)",
+  "VIBS CREATION",
+  "VIDHIK PRINTS PRIVATE LIMITED ( SJAE)",
+  "VIERA PROCESSORS",
+  "VIJAY CREATION",
+  "VIJAY OFFSET",
+  "VIJAYA TEXTILES",
+  "VIKAS CREATIONS",
+  "VIKAS ENTERPRISES",
+  "VIKASH CREATIONS",
+  "VINAYAK CREATION",
+  "VINAYAK CREATION (SJAE)",
+  "VINAYAK GRAPHICS",
+  "VINAYAK PACKAGING",
+  "VINODITA PRINT & PACK",
+  "VINODITA PRINT & PACK (SJAE)",
+  "VIRJA PACKAGING",
+  "VISHALAKSHI PACKAGING",
+  "VISHNU LAXMI PACKAGING",
+  "VISHWAS PACK INDUSTRY",
+  "VIVA PACKAGING",
+  "VRINDA OFFSET",
+  "VRUKSHAL PACKAGING",
+  "VS INDUSTRIES",
+  "WANDERLUST ENTERPRISE",
+  "WEEPAC",
+  "WEEPAC (SJAE)",
+  "WEPACK ENTERPRISES",
+  "WHITE HOUSE PRINTERS",
+  "WHITE HOUSE PRINTERS (SJAE)",
+  "WHITE LOTUS INDUSTRIES LIMITED",
+  "WHITE WINGS",
+  "WORLD OF PACKAGING",
+  "YAJUR COMTRADE PRIVATE LIMITED",
+  "YASHASVI ENTERPRISES",
+  "YES DYEING & PRINTING PRIVATE LIMITED",
+  "YES GLOBAL INDUSTRIES",
+  "YOGESHWAR POLYMERS",
+  "YOKE CHAIN SOLUTION",
+  "YRS PACKAGING"
+  ];
+
+  var partyChoices = null;
+
+  /* ---------- Page load ----------
+     Pehle 990 party ek-ek karke appendChild se jodi jaati thin - har
+     ek DOM ka alag kaam. Ab poori list ek hi innerHTML me jaati hai,
+     isliye form turant khulta hai.
+
+     DOMContentLoaded isliye ki window.onload CSS aur CDN sab download
+     hone ka wait karta hai. */
+  document.addEventListener('DOMContentLoaded', function () {
+    var select = document.getElementById('partySelect');
+
+    var html = '<option value="">Choose</option>';
+    for (var i = 0; i < PARTIES.length; i++) {
+      var n = escapeHtml(PARTIES[i]);
+      html += '<option value="' + n + '">' + n + '</option>';
+    }
+    select.innerHTML = html;
+
+    /* CDN na khule (net slow ya block) to bhi form chalta rahe - tab
+       simple dropdown chalega, search ke bina. Pehle poora onload
+       wahin ruk jata tha aur party list khaali reh jaati thi. */
+    try {
+      if (typeof Choices === 'undefined') throw new Error('Choices load nahi hua');
+      partyChoices = new Choices('#partySelect', {
+        searchEnabled: true,
+        searchResultLimit: 25,
+        shouldSort: false,
+        itemSelectText: '',
+        placeholderValue: 'Type party name to search...',
+        noResultsText: 'Koi party nahi mili'
+      });
+    } catch (err) {
+      partyChoices = null;
+      select.classList.add('plain');
+    }
+
+    document.getElementById('partyHint').textContent = PARTIES.length + ' parties';
+  });
+
+  /* ---------- Submit ---------- */
+  function handleSubmit(e) {
+    e.preventDefault();
+    hideMessages();
+
+    var data = {
+      firmName:    document.getElementById('firmName').value,
+      party:       document.getElementById('partySelect').value,
+      required:    document.getElementById('required').value.trim(),
+      salesPerson: document.getElementById('salesPerson').value,
+      doerName:    document.getElementById('doerName').value,
+      mode:        document.getElementById('mode').value,
+      location:    document.getElementById('location').value
+    };
+
+    if (!validate(data)) return;
+
+    var btn = document.getElementById('submitBtn');
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+        btn.disabled = false;
+        btn.textContent = 'Submit';
+
+        /* Server EQ number wapas bhejta ho to dikha do. Ab { row: N }
+           aata hai, to eq khaali rahega aur "nayi row jud gayi" dikhega. */
+        var eq = '';
+        if (res) {
+          if (typeof res === 'string') eq = res;
+          else if (res.eqNumber)       eq = res.eqNumber;
+          else if (res.uniqueKey)      eq = res.uniqueKey;
+        }
+
+        showSaved(data, eq);
+        resetForm();          // panel ke peeche form saaf kar do
+      })
+      .withFailureHandler(function (err) {
+        btn.disabled = false;
+        btn.textContent = 'Submit';
+        showError('Save nahi hui: ' + (err.message || 'unknown error') + ' - dobara try karein.');
+      })
+      .submitForm(data);
+  }
+
+  /* ---------- Validation ----------
+     ChoicesJS asli select ko chhupa deta hai, isliye HTML5 required
+     ki jagah manual check - warna browser hidden field pe focus nahi kar paata */
+  function validate(data) {
+    var ok = true;
+    ['firmName','party','required','salesPerson','doerName','mode','location'].forEach(function (key) {
+      var box = document.getElementById('err_' + key);
+      if (String(data[key]).trim() === '') {
+        box.classList.add('show');
+        ok = false;
+      } else {
+        box.classList.remove('show');
+      }
+    });
+    return ok;
+  }
+
+  /* ---------- Reset ---------- */
+  function resetForm() {
+    document.getElementById('eqForm').reset();
+
+    // form.reset() ChoicesJS ke visible box ko clear nahi karta.
+    // CDN na khula ho to partyChoices null hota hai - tab seedha select.
+    if (partyChoices) partyChoices.setChoiceByValue('');
+    else document.getElementById('partySelect').value = '';
+
+    // purani laal lines bhi hata do, warna nayi entry par wahi dikhti rahengi
+    var errs = document.querySelectorAll('.field-err');
+    for (var i = 0; i < errs.length; i++) errs[i].classList.remove('show');
+  }
+
+  /* ---------- Confirmation screen ---------- */
+  function showSaved(d, eq) {
+    var all = [
+      ['firmName',    'Firm Name'],
+      ['party',       'Party'],
+      ['required',    'Required'],
+      ['salesPerson', 'Sales Person Name'],
+      ['doerName',    'Doer Name'],
+      ['mode',        'Mode of Communication'],
+      ['location',    'Location']
+    ];
+
+    var html = '';
+    for (var i = 0; i < all.length; i++) {
+      var val = String(d[all[i][0]] == null ? '' : d[all[i][0]]).trim();
+      html += '<tr><th>' + all[i][1] + '</th><td>' +
+              (val === '' ? '<span class="empty">empty</span>' : escapeHtml(val)) +
+              '</td></tr>';
+    }
+
+    document.getElementById('savedRows').innerHTML = html;
+    document.getElementById('savedWhere').textContent =
+      eq ? (eq + ' - Enquiry Sheet me jud gayi.')
+         : 'Enquiry Sheet me nayi row jud gayi.';
+
+    document.getElementById('pageTitle').textContent = 'Saved';
+    document.getElementById('subLine').textContent   = entryLabel(d, eq);
+
+    document.getElementById('eqForm').style.display     = 'none';
+    document.getElementById('savedPanel').style.display = 'block';
+    window.scrollTo(0, 0);
+  }
+
+  function entryLabel(d, eq) {
+    var bits = [];
+    if (eq) bits.push(eq);
+    if (d.party)    bits.push(d.party);
+    if (d.firmName) bits.push(d.firmName);
+    return bits.join('  |  ');
+  }
+
+  document.getElementById('newFormBtn').addEventListener('click', function () {
+    document.getElementById('savedPanel').style.display = 'none';
+    document.getElementById('pageTitle').textContent = 'Surat Indent Client FMS';
+    document.getElementById('subLine').textContent   = 'Nayi enquiry';
+    document.getElementById('eqForm').style.display  = 'block';
+    hideMessages();
+    document.getElementById('required').focus();
+    window.scrollTo(0, 0);
+  });
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+
+  /* ---------- Messages ---------- */
+  function showError(text) {
+    var el = document.getElementById('errMsg');
+    el.textContent = text;
+    el.classList.add('show');
+    window.scrollTo(0, 0);
+  }
+
+  function hideMessages() {
+    document.getElementById('errMsg').classList.remove('show');
+  }
+  </script>
+</body>
+</html>

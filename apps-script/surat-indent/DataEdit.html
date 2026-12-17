@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css" />
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 20px; background-color: #faece7; color: #202124; }
+    .form-card { max-width: 640px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.12); border-top: 10px solid #e15b28; }
+    h1 { font-size: 24px; font-weight: normal; margin-top: 0; margin-bottom: 6px; color: #202124; }
+    .sub { font-size: 13px; color: #5f6368; margin-bottom: 20px; }
+    .form-group { margin-bottom: 24px; background: #fff; border: 1px solid #dadce0; padding: 20px; border-radius: 8px; }
+    label { font-size: 15px; font-weight: 500; display: block; margin-bottom: 10px; }
+    input[type="text"], input[type="number"] { width: 100%; padding: 10px 0; border: none; border-bottom: 1px solid #dadce0; font-size: 14px; outline: none; box-sizing: border-box; background: #fff; }
+    input:focus { border-bottom: 2px solid #e15b28; }
+    select.plain { width: 100%; padding: 10px 0; border: none; border-bottom: 1px solid #dadce0; font-size: 14px; outline: none; background: #fff; box-sizing: border-box; }
+    select.plain:focus { border-bottom: 2px solid #e15b28; }
+    .btn-submit { background-color: #e15b28; color: white; border: none; padding: 10px 24px; font-size: 14px; border-radius: 4px; cursor: pointer; font-weight: 500; }
+    .btn-submit:hover { background-color: #c84c1f; }
+    .btn-submit:disabled { background-color: #e0b3a1; cursor: not-allowed; }
+    .btn-plain { background: #fff; color: #e15b28; border: 1px solid #e15b28; padding: 10px 24px; font-size: 14px; border-radius: 4px; cursor: pointer; font-weight: 500; }
+    .btn-plain:hover { background: #faece7; }
+    .msg { margin-bottom: 20px; padding: 12px 16px; border-radius: 4px; font-size: 14px; display: none; }
+    .msg.show { display: block; }
+    .msg-err { background: #fce8e6; color: #c5221f; border: 1px solid #f5b5b0; }
+    .hint { color: #5f6368; font-size: 13px; margin-top: 6px; }
+
+    /* Values that come from the sheet and cannot be changed here */
+    .locked input { background: #f1f3f4; color: #5f6368; padding-left: 8px; }
+    .locked label { color: #5f6368; }
+
+    /* Step ka naam — kaun sa form khula hai, saaf pata chale */
+    .steptag { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: .04em;
+      background: #faece7; color: #c84c1f; border: 1px solid #f0c4b2;
+      border-radius: 20px; padding: 3px 11px; margin-bottom: 14px; }
+
+    .loading { text-align: center; color: #5f6368; padding: 40px 0; font-size: 14px; }
+
+    /* ---- confirmation screen ---- */
+    .saved-head { background: #e6f4ea; border: 1px solid #a8dab5; border-radius: 8px; padding: 22px 24px; text-align: center; }
+    .saved-tick { width: 46px; height: 46px; line-height: 46px; border-radius: 50%; background: #137333; color: #fff; font-size: 26px; margin: 0 auto 12px; }
+    .saved-head h2 { margin: 0 0 4px; font-size: 20px; font-weight: 600; color: #137333; }
+    .saved-head p { margin: 0; font-size: 14px; color: #202124; }
+    .summary { width: 100%; border-collapse: collapse; margin-top: 22px; font-size: 14px; }
+    .summary caption { text-align: left; font-size: 13px; color: #5f6368; padding-bottom: 8px; }
+    .summary th { text-align: left; font-weight: 500; color: #5f6368; padding: 10px 12px 10px 0; width: 42%; vertical-align: top; border-bottom: 1px solid #e8eaed; }
+    .summary td { padding: 10px 0; border-bottom: 1px solid #e8eaed; word-break: break-word; }
+    .summary .empty { color: #9aa0a6; }
+    .after { margin-top: 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .after .note { font-size: 13px; color: #5f6368; }
+
+    /* ChoicesJS styled to match the rest of the form */
+    .choices { margin-bottom: 0; }
+    .choices__inner { background: #fff; border: none; border-bottom: 1px solid #dadce0; border-radius: 0; padding: 6px 0 4px; font-size: 14px; min-height: auto; }
+    .choices.is-focused .choices__inner { border-bottom: 2px solid #e15b28; }
+    .choices[data-type*="select-one"] .choices__inner { padding-bottom: 4px; }
+    .choices__list--dropdown .choices__item--selectable.is-highlighted { background-color: #faece7; }
+  </style>
+</head>
+<body>
+
+  <div class="form-card">
+    <h1 id="pageTitle">Edit Entry</h1>
+    <div class="sub" id="subLine">Row <?= row ?></div>
+
+    <div id="errMsg" class="msg msg-err"></div>
+    <div class="loading" id="loading">Loading this row...</div>
+
+    <!-- ============ EDIT FORM ============ -->
+    <form id="editForm" style="display:none" onsubmit="handleSubmit(event)">
+
+      <div class="steptag" id="stepTag" style="display:none"></div>
+
+      <div class="form-group locked">
+        <label>Unique Key</label>
+        <input type="text" id="uniqueKey" readonly>
+      </div>
+
+      <div class="form-group locked">
+        <label>Step Code</label>
+        <input type="text" id="stepCode" readonly>
+      </div>
+
+      <div class="form-group locked">
+        <label>Timestamp</label>
+        <input type="text" id="timestamp" readonly>
+      </div>
+
+      <!-- Neeche har box par data-field hai. Us step ke liye jo field
+           allowed nahi, wo box poora chhup jata hai aur save karte
+           waqt bheja bhi nahi jata. -->
+
+      <div class="form-group" data-field="rremark">
+        <label>RRemark</label>
+        <input type="text" id="rremark" placeholder="Your answer" autocomplete="off">
+      </div>
+
+      <div class="form-group" data-field="status">
+        <label>Status</label>
+        <select id="status" class="plain">
+          <option value="">Blank</option>
+          <option value="YES">YES</option>
+          <option value="NO">NO</option>
+        </select>
+      </div>
+
+      <div class="form-group" data-field="oremark">
+        <label>ORemark</label>
+        <input type="text" id="oremark" placeholder="Your answer" autocomplete="off">
+      </div>
+
+      <div class="form-group" data-field="supplier">
+        <label>Supplier Name</label>
+        <select id="supplierSelect">
+          <option value="">Choose</option>
+        </select>
+        <div class="hint" id="supplierHint"></div>
+      </div>
+
+      <div class="form-group" data-field="qty">
+        <label>QTY</label>
+        <input type="number" id="qty" placeholder="Your answer" min="0" step="any">
+      </div>
+
+      <button type="submit" class="btn-submit" id="submitBtn">Save changes</button>
+    </form>
+
+    <!-- ============ CONFIRMATION ============ -->
+    <div id="savedPanel" style="display:none">
+      <div class="saved-head">
+        <div class="saved-tick">&#10003;</div>
+        <h2>Changes saved</h2>
+        <p id="savedWhere"></p>
+      </div>
+
+      <table class="summary">
+        <caption>Read back from the Data sheet just now:</caption>
+        <tbody id="savedRows"></tbody>
+      </table>
+
+      <div class="after">
+        <button type="button" class="btn-plain" id="editAgainBtn">Edit this row again</button>
+        <span class="note">You can close this tab.</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
+  <script>
+  /* Supplier list EditData.gs ke EDIT_SUPPLIERS se aati hai. */
+  var SUPPLIERS = <?!= JSON.stringify(suppliers) ?>;
+  var ROW       = <?= row ?>;
+
+  /* Is step ke liye kaun se field khulne chahiye — server tay karta
+     hai, EDIT_STEP_FIELDS ke hisaab se. */
+  var FIELDS   = <?!= JSON.stringify(fields) ?>;
+  var STEPCODE = <?!= JSON.stringify(stepCode) ?>;
+
+  var supplierChoices = null;
+  var loadedKey = '', loadedStep = '';
+
+  function allowed(f) { return FIELDS.indexOf(f) > -1; }
+
+  /* ---------- Page load ---------- */
+  window.onload = function () {
+    applyFields();
+
+    if (allowed('supplier')) {
+      var select = document.getElementById('supplierSelect');
+      SUPPLIERS.forEach(function (name) {
+        var opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        select.appendChild(opt);
+      });
+
+      supplierChoices = new Choices('#supplierSelect', {
+        searchEnabled: true,
+        searchResultLimit: 25,
+        shouldSort: false,
+        itemSelectText: '',
+        placeholderValue: 'Type supplier name to search...',
+        noResultsText: 'No supplier found'
+      });
+      document.getElementById('supplierHint').textContent = SUPPLIERS.length + ' suppliers';
+    }
+
+    loadRow();
+  };
+
+  /* Jo field is step ke liye nahi hain, unke box hata do */
+  function applyFields() {
+    var boxes = document.querySelectorAll('.form-group[data-field]');
+    for (var i = 0; i < boxes.length; i++) {
+      if (!allowed(boxes[i].getAttribute('data-field'))) boxes[i].style.display = 'none';
+    }
+    if (STEPCODE) {
+      var tag = document.getElementById('stepTag');
+      tag.textContent = STEPCODE + '  \u00b7  ' + FIELDS.length + ' fields';
+      tag.style.display = 'inline-block';
+    }
+  }
+
+  /* ---------- Read the row from the sheet ---------- */
+  function loadRow() {
+    google.script.run
+      .withSuccessHandler(fill)
+      .withFailureHandler(function (err) {
+        document.getElementById('loading').style.display = 'none';
+        showError(err.message || 'This row could not be opened.');
+      })
+      .getDataRow(ROW);
+  }
+
+  function fill(d) {
+    loadedKey  = d.uniqueKey || '';
+    loadedStep = d.stepCode  || '';
+
+    document.getElementById('uniqueKey').value = loadedKey;
+    document.getElementById('stepCode').value  = loadedStep;
+    document.getElementById('timestamp').value = d.timestamp || '';
+
+    if (allowed('rremark')) document.getElementById('rremark').value = d.rremark || '';
+    if (allowed('oremark')) document.getElementById('oremark').value = d.oremark || '';
+    if (allowed('qty'))     document.getElementById('qty').value     = d.qty     || '';
+
+    if (allowed('status')) {
+      var st = String(d.status || '').toUpperCase();
+      document.getElementById('status').value = (st === 'YES' || st === 'NO') ? st : '';
+    }
+
+    if (allowed('supplier') && supplierChoices) {
+      // Sheet ka supplier list me na ho to use bhi jod do, warna gum ho jayega
+      var sup = d.supplier || '';
+      if (sup && SUPPLIERS.indexOf(sup) === -1) {
+        supplierChoices.setChoices([{ value: sup, label: sup }], 'value', 'label', false);
+      }
+      supplierChoices.setChoiceByValue(sup || '');
+    }
+
+    document.getElementById('subLine').textContent    = rowLabel(d.row);
+    document.getElementById('loading').style.display  = 'none';
+    document.getElementById('editForm').style.display = 'block';
+  }
+
+  function rowLabel(row) {
+    var bits = [];
+    if (loadedKey)  bits.push(loadedKey);
+    if (loadedStep) bits.push(loadedStep);
+    bits.push('Row ' + row);
+    return bits.join('  |  ');
+  }
+
+  /* ---------- Save ----------
+     SIRF wahi field bheje jaate hain jo is step me khule the.
+     Jo nahi bheja, server use chhoo bhi nahi raha — isliye chhupe
+     hue column ki value sheet me jyon ki tyon bachi rehti hai. */
+  function handleSubmit(e) {
+    e.preventDefault();
+    hideMessages();
+
+    var data = { row: ROW };
+    if (allowed('rremark'))  data.rremark  = document.getElementById('rremark').value.trim();
+    if (allowed('status'))   data.status   = document.getElementById('status').value;
+    if (allowed('oremark'))  data.oremark  = document.getElementById('oremark').value.trim();
+    if (allowed('supplier')) data.supplier = document.getElementById('supplierSelect').value;
+    if (allowed('qty'))      data.qty      = document.getElementById('qty').value;
+
+    var btn = document.getElementById('submitBtn');
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
+
+    google.script.run
+      .withSuccessHandler(function () {
+        btn.disabled = false;
+        btn.textContent = 'Save changes';
+        google.script.run
+          .withSuccessHandler(showSaved)
+          .withFailureHandler(function () { showSaved(data); })
+          .getDataRow(ROW);
+      })
+      .withFailureHandler(function (err) {
+        btn.disabled = false;
+        btn.textContent = 'Save changes';
+        showError('Not saved: ' + (err.message || 'unknown error') + '. Please try again.');
+      })
+      .updateDataRow(data);
+  }
+
+  /* ---------- Confirmation screen ---------- */
+  function showSaved(d) {
+    var all = [
+      ['rremark',  'RRemark'],
+      ['status',   'Status'],
+      ['oremark',  'ORemark'],
+      ['supplier', 'Supplier Name'],
+      ['qty',      'QTY']
+    ];
+
+    var html = '';
+    for (var i = 0; i < all.length; i++) {
+      if (!allowed(all[i][0])) continue;                 // jo dikha hi nahi, wo mat batao
+      var val = String(d[all[i][0]] == null ? '' : d[all[i][0]]).trim();
+      html += '<tr><th>' + all[i][1] + '</th><td>' +
+              (val === '' ? '<span class="empty">empty</span>' : escapeHtml(val)) +
+              '</td></tr>';
+    }
+
+    document.getElementById('savedRows').innerHTML = html;
+    document.getElementById('savedWhere').textContent =
+      'Row ' + ROW + ' of the Data sheet has been updated.';
+
+    document.getElementById('pageTitle').textContent = 'Saved';
+    document.getElementById('subLine').textContent   = rowLabel(ROW);
+
+    document.getElementById('editForm').style.display   = 'none';
+    document.getElementById('savedPanel').style.display = 'block';
+    window.scrollTo(0, 0);
+  }
+
+  document.getElementById('editAgainBtn').addEventListener('click', function () {
+    document.getElementById('savedPanel').style.display = 'none';
+    document.getElementById('pageTitle').textContent = 'Edit Entry';
+    document.getElementById('loading').style.display = 'block';
+    hideMessages();
+    loadRow();
+  });
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+
+  /* ---------- Messages ---------- */
+  function showError(text) {
+    var el = document.getElementById('errMsg');
+    el.textContent = text;
+    el.classList.add('show');
+    window.scrollTo(0, 0);
+  }
+
+  function hideMessages() {
+    document.getElementById('errMsg').classList.remove('show');
+  }
+  </script>
+</body>
+</html>
