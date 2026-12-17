@@ -198,8 +198,7 @@ export default function PartyTrendChart({ bills, lyFyStart, cyFyStart, refMonth 
                   { id: 'ly', label: lyName, data: ly, color: viz.series[4], area: true, showMark: true, curve: 'linear', valueFormatter: (v, { dataIndex }) => both(v ?? 0, lyAlt[dataIndex]) },
                   { id: 'cy', label: cyName, data: cy.map((v, i) => (i < elapsed ? v : null)), color: viz.series[0], area: true, showMark: true, curve: 'linear', valueFormatter: (v, { dataIndex }) => both(v, cyAlt[dataIndex]) },
                 ]}
-                grid={{ horizontal: true }}
-                margin={{ left: 0, right: 24, top: 16, bottom: 0 }}
+                margin={{ left: 0, right: 24, top: 22, bottom: 0 }}
                 sx={{ '& .MuiLineChart-area': { fillOpacity: 0.15 }, '& .MuiLineChart-line': { strokeWidth: 2.5 } }}
               >
                 <PointLabels format={label} />
