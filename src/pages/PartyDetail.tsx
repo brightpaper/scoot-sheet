@@ -25,6 +25,7 @@ import { BarChart } from '@mui/x-charts/BarChart';
 import MonthItemsTooltip, { MonthItemsContext, itemsByMonth } from '../components/MonthItemsTooltip';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import KpiTile from '../components/KpiTile';
+import PartyTrendChart from '../components/PartyTrendChart';
 import LogCallDialog from '../components/LogCallDialog';
 import StatusChip from '../components/StatusChip';
 import { WA_COMPANIES } from '../config';
@@ -232,6 +233,11 @@ export default function PartyDetail() {
               </ChartCard>
             </Grid>
           </Grid>
+        </Grid>
+
+        {/* LY vs CY by month, KG or ₹, by division and GSM range (the Power BI line chart) */}
+        <Grid size={12}>
+          <PartyTrendChart bills={bills} lyFyStart={model.lyFyStart} cyFyStart={model.cyFyStart} refMonth={refMonth} />
         </Grid>
 
         {/* Follow-up: priority, reasons, questions (rowData_) */}
