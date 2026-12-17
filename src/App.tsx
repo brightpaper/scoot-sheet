@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { HashRouter, Route, Routes } from 'react-router-dom';
+import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -40,11 +40,14 @@ function Pages() {
     );
   return (
     <Routes>
-      <Route path="/" element={<Dashboard />} />
+      {/* the app opens on the Scoot Sheet */}
+      <Route path="/" element={<Navigate to="/scoot" replace />} />
+      <Route path="/dashboard" element={<Dashboard />} />
       <Route path="/scoot" element={<ScootSheet />} />
       <Route path="/party/:code" element={<PartyDetail />} />
       <Route path="/calls" element={<CallLog />} />
       <Route path="/nbd" element={<NbdCrr />} />
+      <Route path="*" element={<Navigate to="/scoot" replace />} />
     </Routes>
   );
 }

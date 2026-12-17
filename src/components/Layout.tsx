@@ -35,8 +35,8 @@ import { mk, mkLabel } from '../lib/format';
 
 const DRAWER = 240;
 const NAV = [
-  { to: '/', label: 'Dashboard', icon: <DashboardIcon /> },
   { to: '/scoot', label: 'Scoot Sheet', icon: <ListAltIcon /> },
+  { to: '/dashboard', label: 'Dashboard', icon: <DashboardIcon /> },
   { to: '/nbd', label: 'NBD of CRR', icon: <PersonOffOutlined /> },
   { to: '/calls', label: 'Call Log', icon: <PhoneIcon /> },
 ];
@@ -63,7 +63,7 @@ export default function Layout({ children, mode, toggleMode }: { children: React
       <Divider />
       <List>
         {NAV.map((n) => {
-          const active = n.to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(n.to) || (n.to === '/scoot' && loc.pathname.startsWith('/party'));
+          const active = loc.pathname.startsWith(n.to) || (n.to === '/scoot' && loc.pathname.startsWith('/party'));
           return (
             <ListItem key={n.to} disablePadding>
               <ListItemButton component={NavLink} to={n.to} selected={active} onClick={() => setOpen(false)}>
