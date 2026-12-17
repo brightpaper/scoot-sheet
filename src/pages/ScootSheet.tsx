@@ -19,23 +19,35 @@ import LogCallDialog from '../components/LogCallDialog';
 import PageHeader from '../components/PageHeader';
 import PartyCard from '../components/PartyCard';
 import KindCards from '../components/KindCards';
-import StatusChip from '../components/StatusChip';
 import { useData } from '../data/DataContext';
 import { STATUS_GROUPS, type ScootRow, type StatusGroup } from '../lib/analytics';
 import type { StatusKind } from '../lib/status';
+import type { PartyStatus } from '../lib/analytics';
+import type { Theme } from '@mui/material/styles';
 import { fmtDate, fmtINR, fmtKg, mkLabel } from '../lib/format';
 
-const kg = (v: number) => (v ? fmtKg(v) : '–');
-const inr = (v: number) => (v ? fmtINR(v) : '–');
+// the old sheet shows 0 KG / ₹0 rather than a dash
+const kg = (v: number) => fmtKg(v || 0);
+const inr = (v: number) => fmtINR(v || 0);
 const PAGE = 30;
 
-/** KG on top, ₹ underneath; a dash when nothing was billed. */
-function QtyAmt({ qty, amt }: { qty: number; amt: number }) {
-  if (!qty && !amt) return <Typography variant="body2" color="text.disabled">–</Typography>;
+const kindColor = (t: Theme, k: StatusKind) => ({
+  red: t.palette.error.main, amber: t.palette.warning.main, fresh: t.palette.info.main,
+  dormant: t.palette.grey[500], green: t.palette.success.main,
+}[k]);
+
+/** Old-sheet status pill: tinted fill, coloured dot, uppercase label. */
+function StatusPill({ status }: { status: PartyStatus }) {
+  const t = useTheme();
+  const c = kindColor(t, status.kind);
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', justifyContent: 'center', height: '100%', lineHeight: 1.25 }}>
-      <Typography variant="body2" sx={{ fontWeight: 600 }}>{kg(qty)}</Typography>
-      <Typography variant="caption" color="text.secondary">{inr(amt)}</Typography>
+    <Box sx={{
+      display: 'inline-flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 0.4, borderRadius: 99,
+      bgcolor: alpha(c, t.palette.mode === 'dark' ? 0.22 : 0.14),
+      fontSize: 11, fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', whiteSpace: 'nowrap',
+    }}>
+      <Box sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: c }} />
+      <Box component="span" sx={{ color: t.palette.mode === 'dark' ? c : `color-mix(in srgb, ${c} 70%, black)` }}>{status.label}</Box>
     </Box>
   );
 }
@@ -79,7 +91,34 @@ export default function ScootSheet() {
     const m = [refMonth - 3, refMonth - 2, refMonth - 1];
     return [
       {
-        field: 'actions', headerName: '', width: 52, sortable: false, filterable: false, disableExport: true,
+        field: 'name', headerName: 'Party Name', flex: 1, minWidth: 220,
+        renderCell: (p) => (
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, py: 0.5 }}>
+            <Box sx={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, bgcolor: kindColor(t, p.row.status.kind) }} />
+            <Typography variant="body2" sx={{ fontWeight: 700, color: 'primary.main', textTransform: 'uppercase', whiteSpace: 'normal', lineHeight: 1.25 }}>
+              {p.row.name}
+            </Typography>
+          </Box>
+        ),
+      },
+      { field: 'lyQty', headerName: `${mkLabel(refMonth - 12)} Qty`, type: 'number', width: 105, cellClassName: 'ly', valueGetter: (_v, r) => r.lyMonth.qty, valueFormatter: kg },
+      { field: 'lyAmt', headerName: `${mkLabel(refMonth - 12)} Amt`, type: 'number', width: 115, cellClassName: 'ly', valueGetter: (_v, r) => r.lyMonth.amount, valueFormatter: inr },
+      ...m.flatMap((k, i): GridColDef<ScootRow>[] => [
+        { field: `m${i}Qty`, headerName: `${mkLabel(k).slice(0, 3)} Qty`, type: 'number', width: 96, valueGetter: (_v, r) => r.last3[i].qty, valueFormatter: kg },
+        { field: `m${i}Amt`, headerName: `${mkLabel(k).slice(0, 3)} Amt`, type: 'number', width: 108, valueGetter: (_v, r) => r.last3[i].amount, valueFormatter: inr },
+      ]),
+      { field: 'avg3Qty', headerName: 'Avg 3M Qty', type: 'number', width: 120, valueFormatter: kg },
+      {
+        field: 'status', headerName: 'Status', width: 215, headerAlign: 'center', align: 'center',
+        valueGetter: (_v, r) => r.status.rank * 1e9 - r.gapKg,
+        renderCell: (p) => <StatusPill status={p.row.status} />,
+      },
+      {
+        field: 'gapKg', headerName: 'Monthly Gap', type: 'number', width: 115,
+        renderCell: (p) => p.row.gapKg > 0 ? <Typography variant="body2" sx={{ fontWeight: 700, color: 'error.main' }}>{fmtKg(p.row.gapKg)}</Typography> : '',
+      },
+      {
+        field: 'actions', headerName: 'Call', width: 60, align: 'center', headerAlign: 'center', sortable: false, filterable: false, disableExport: true,
         renderCell: (p) => (
           <Tooltip title="Log call">
             <IconButton size="small" aria-label="Log call" color="primary" onClick={(e) => { e.stopPropagation(); setCallFor(p.row); }}>
@@ -87,40 +126,6 @@ export default function ScootSheet() {
             </IconButton>
           </Tooltip>
         ),
-      },
-      {
-        field: 'name', headerName: 'Party', flex: 1, minWidth: 260,
-        renderCell: (p) => (
-          <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', height: '100%', lineHeight: 1.3, minWidth: 0 }}>
-            <Typography variant="body2" sx={{ fontWeight: 500 }} noWrap>{p.row.name}</Typography>
-            <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
-              {[p.row.code, p.row.owner, p.row.city].filter(Boolean).join(' · ')}
-            </Typography>
-          </Box>
-        ),
-      },
-      // one cell per month: KG on top, ₹ under it (sorts by KG); the Amt-only columns stay under "Columns" for export
-      {
-        field: 'lyQty', headerName: mkLabel(refMonth - 12), type: 'number', width: 130, cellClassName: 'ly',
-        valueGetter: (_v, r) => r.lyMonth.qty, renderCell: (p) => <QtyAmt qty={p.row.lyMonth.qty} amt={p.row.lyMonth.amount} />,
-      },
-      ...m.map((k, i): GridColDef<ScootRow> => ({
-        field: `m${i}Qty`, headerName: mkLabel(k), type: 'number', width: 125,
-        valueGetter: (_v, r) => r.last3[i].qty, renderCell: (p) => <QtyAmt qty={p.row.last3[i].qty} amt={p.row.last3[i].amount} />,
-      })),
-      { field: 'lyAmt', headerName: `${mkLabel(refMonth - 12)} Amt`, type: 'number', width: 120, valueGetter: (_v, r) => r.lyMonth.amount, valueFormatter: inr },
-      ...m.map((k, i): GridColDef<ScootRow> => ({
-        field: `m${i}Amt`, headerName: `${mkLabel(k)} Amt`, type: 'number', width: 115, valueGetter: (_v, r) => r.last3[i].amount, valueFormatter: inr,
-      })),
-      { field: 'avg3Qty', headerName: 'Avg 3M Qty', type: 'number', width: 120, valueFormatter: kg },
-      {
-        field: 'status', headerName: 'Status', width: 210,
-        valueGetter: (_v, r) => r.status.rank * 1e9 - r.gapKg,
-        renderCell: (p) => <StatusChip status={p.row.status} />,
-      },
-      {
-        field: 'gapKg', headerName: 'Monthly Gap', type: 'number', width: 130,
-        renderCell: (p) => <Typography variant="body2" sx={{ fontWeight: 600, color: p.row.gapKg > 0 ? 'error.main' : 'text.secondary' }}>{kg(p.row.gapKg)}</Typography>,
       },
       { field: 'coordinator', headerName: 'Marketing Executive', width: 150 },
       {
@@ -161,13 +166,13 @@ export default function ScootSheet() {
       { field: 'mobile', headerName: 'Mobile', width: 120 },
       { field: 'gst', headerName: 'GST No', width: 165 },
     ];
-  }, [refMonth]);
+  }, [refMonth, t]);
 
   const groups = useMemo<GridColumnGroupingModel>(() => [
-    { groupId: 'lyGroup', headerName: 'Last year', headerClassName: 'grp grp-ly', headerAlign: 'center', children: [{ field: 'lyQty' }] },
+    { groupId: 'lyGroup', headerName: 'Last Year Current Month', headerClassName: 'grp', headerAlign: 'center', children: [{ field: 'lyQty' }, { field: 'lyAmt' }] },
     {
-      groupId: 'cyGroup', headerName: 'Last 3 months', headerClassName: 'grp', headerAlign: 'center',
-      children: [0, 1, 2].map((i) => ({ field: `m${i}Qty` })),
+      groupId: 'cyGroup', headerName: 'Current Year Last 3 Month Sale', headerClassName: 'grp', headerAlign: 'center',
+      children: [0, 1, 2].flatMap((i) => [{ field: `m${i}Qty` }, { field: `m${i}Amt` }]),
     },
   ], []);
 
@@ -200,15 +205,15 @@ export default function ScootSheet() {
         </Stack>
       ) : (
         <Card variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden' }}>
-          <Box sx={{ height: 'calc(100vh - 300px)', minHeight: 460 }}>
+          <Box sx={{ height: 'calc(100vh - 290px)', minHeight: 460 }}>
             <DataGrid
               rows={rows}
               columns={columns}
               columnGroupingModel={groups}
-              rowHeight={56}
-              columnHeaderHeight={44}
-              columnGroupHeaderHeight={32}
-              showToolbar
+              getRowHeight={() => 'auto'}
+              columnHeaderHeight={40}
+              columnGroupHeaderHeight={36}
+              getRowClassName={(p) => (p.indexRelativeToCurrentPage % 2 ? 'odd' : '')}
               disableRowSelectionOnClick
               onRowClick={(p) => open(String(p.id))}
               initialState={{
@@ -216,7 +221,6 @@ export default function ScootSheet() {
                   columnVisibilityModel: {
                     // keep the first view short; everything else is one click away under "Columns"
                     // same first view as the old Apps Script list: LY month, 3 months, status, gap
-                    lyAmt: false, m0Amt: false, m1Amt: false, m2Amt: false,
                     coordinator: false, avg3Qty: false, dropPct: false, missed: false, lastCall: false,
                     missedList: false, lyItemsList: false, cyItemsList: false, callsThisMonth: false,
                     cyFytdQty: false, cyFytdAmt: false, code: false, mobile: false, gst: false, lastOrderDate: false,
@@ -224,26 +228,26 @@ export default function ScootSheet() {
                 },
               }}
               slotProps={{ toolbar: { printOptions: { disableToolbarButton: false }, csvOptions: { fileName: `scoot-sheet-${mkLabel(refMonth)}`, utf8WithBom: true } } }}
-              sx={(t) => ({
-                border: 0,
-                '& .MuiDataGrid-row': { cursor: 'pointer' },
-                '& .MuiDataGrid-cell': { display: 'flex', alignItems: 'center' },
-                '& .MuiDataGrid-cell--textRight': { justifyContent: 'flex-end' },
-                // calm headers: one soft band, small uppercase labels
-                '& .MuiDataGrid-columnHeaders, & .MuiDataGrid-columnHeader, & .MuiDataGrid-filler': {
-                  bgcolor: t.palette.mode === 'dark' ? alpha('#fff', 0.04) : t.palette.grey[50],
-                },
-                '& .MuiDataGrid-columnHeaderTitle': {
-                  fontWeight: 600, fontSize: 12, letterSpacing: 0.4, textTransform: 'uppercase', color: t.palette.text.secondary,
-                },
-                '& .grp .MuiDataGrid-columnHeaderTitle': { color: t.palette.primary.main, fontWeight: 700 },
-                '& .grp': { borderBottom: `2px solid ${t.palette.primary.main}` },
-                '& .grp-ly': { borderBottomColor: t.palette.warning.main },
-                '& .grp-ly .MuiDataGrid-columnHeaderTitle': { color: t.palette.warning.dark },
-                '& .MuiDataGrid-columnHeader--emptyGroup': { borderBottom: 0 },
-                '& .ly': { bgcolor: alpha(t.palette.warning.main, t.palette.mode === 'dark' ? 0.08 : 0.05) },
-                '& .MuiDataGrid-cell:focus, & .MuiDataGrid-columnHeader:focus': { outline: 'none' },
-              })}
+              sx={(t) => {
+                const dark = t.palette.mode === 'dark';
+                return {
+                  '& .MuiDataGrid-row': { cursor: 'pointer' },
+                  '& .MuiDataGrid-cell': { display: 'flex', alignItems: 'center', minHeight: 42, py: 0.5, px: 1 },
+                  '& .MuiDataGrid-cell--textRight': { justifyContent: 'flex-end', fontWeight: 600, fontSize: 13 },
+                  '& .MuiDataGrid-columnHeader': { px: 1 },
+                  '& .MuiDataGrid-cell--textCenter': { justifyContent: 'center' },
+                  // the old sheet: blue group band, golden column headers, cream last-year cells, striped rows
+                  '& .grp': { bgcolor: '#3c78d8', color: '#fff' },
+                  '& .grp .MuiDataGrid-columnHeaderTitle': { fontWeight: 700 },
+                  '& .MuiDataGrid-columnHeader:not(.MuiDataGrid-columnHeader--filledGroup):not(.MuiDataGrid-columnHeader--emptyGroup):not(.grp)': {
+                    bgcolor: dark ? '#7a5c00' : '#bf9000', color: dark ? '#fff' : '#1f1a00',
+                  },
+                  '& .MuiDataGrid-columnHeaderTitle': { fontWeight: 700 },
+                  '& .ly': { bgcolor: dark ? alpha('#bf9000', 0.12) : '#fdf8ec' },
+                  '& .odd': { bgcolor: dark ? alpha('#fff', 0.03) : '#f6f8fc' },
+                  '& .MuiDataGrid-cell:focus, & .MuiDataGrid-columnHeader:focus': { outline: 'none' },
+                };
+              }}
             />
           </Box>
         </Card>

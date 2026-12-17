@@ -30,7 +30,7 @@ export default function KindCards({ counts, total, value, onChange }: {
     green: t.palette.success.main,
   };
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(3, 1fr)', md: 'repeat(6, 1fr)' }, gap: 1, mb: 2 }}>
+    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(3, 1fr)', md: 'repeat(6, 1fr)' }, gap: 1.5, mb: 2 }}>
       {KIND_CARDS.map((c) => {
         const on = value === c.key;
         const col = tone[c.key];
@@ -41,18 +41,19 @@ export default function KindCards({ counts, total, value, onChange }: {
             onClick={() => onChange(on && c.key ? '' : c.key)}
             aria-pressed={on}
             sx={{
-              display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, textAlign: 'left',
-              borderRadius: 2, px: 1.75, py: 1, border: 1, borderColor: on ? col : 'divider',
-              borderLeft: `4px solid ${col}`,
-              bgcolor: on ? alpha(col, t.palette.mode === 'dark' ? 0.2 : 0.08) : 'background.paper',
-              transition: 'background-color .15s, border-color .15s',
-              '&:hover': { bgcolor: alpha(col, t.palette.mode === 'dark' ? 0.15 : 0.05) },
+              display: 'block', textAlign: 'left', borderRadius: 2, px: 2, py: 1.25,
+              border: 1, borderColor: on ? col : 'divider', borderTop: `4px solid ${col}`,
+              // selected card is filled like the old sheet: blue fill, white text
+              background: on ? `linear-gradient(135deg, ${t.palette.primary.main}, ${alpha(t.palette.primary.main, 0.55)})` : t.palette.background.paper,
+              color: on ? t.palette.primary.contrastText : 'inherit',
+              boxShadow: on ? 3 : 1, transition: 'box-shadow .15s, background-color .15s',
+              '&:hover': { boxShadow: 3 },
             }}
           >
-            <Typography variant="caption" noWrap sx={{ fontWeight: 600, letterSpacing: 0.6, textTransform: 'uppercase', color: on ? col : 'text.secondary' }}>
+            <Typography variant="h5" sx={{ fontWeight: 700, lineHeight: 1.2 }}>{n}</Typography>
+            <Typography variant="caption" sx={{ fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', color: on ? 'inherit' : 'text.secondary', opacity: on ? 0.9 : 1 }}>
               {c.label}
             </Typography>
-            <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1.2, color: on ? col : 'text.primary' }}>{n}</Typography>
           </ButtonBase>
         );
       })}
