@@ -17,6 +17,11 @@ export const VIZ = {
 };
 
 /** Standard Material (MUI default) look. Only a light grey page background so cards stand out. */
+// Chart tooltips sit on the hovered bar. With the default pointer anchor MUI X draws the
+// tooltip at the page's top-left for one frame before it moves to the mouse (a flash
+// over the sidebar title). Not in the x-charts theme types, hence the untyped object.
+const chartTooltipFix = { MuiChartsTooltipContainer: { defaultProps: { anchor: 'node' } } };
+
 export function makeTheme(mode: 'light' | 'dark') {
   return createTheme({
     palette: {
@@ -26,6 +31,7 @@ export function makeTheme(mode: 'light' | 'dark') {
     components: {
       MuiButton: { styleOverrides: { root: { textTransform: 'none' } } },
       MuiTab: { styleOverrides: { root: { textTransform: 'none', fontWeight: 500 } } },
+      ...chartTooltipFix,
     },
   });
 }
