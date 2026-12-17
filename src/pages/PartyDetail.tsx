@@ -17,7 +17,7 @@ import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import ArrowBack from '@mui/icons-material/ArrowBack';
 import AddIcCallOutlined from '@mui/icons-material/AddIcCallOutlined';
-import BlockOutlined from '@mui/icons-material/BlockOutlined';
+import PartyStatusSelect from '../components/PartyStatusSelect';
 import ContentCopy from '@mui/icons-material/ContentCopy';
 import NavigateBefore from '@mui/icons-material/NavigateBefore';
 import NavigateNext from '@mui/icons-material/NavigateNext';
@@ -185,10 +185,12 @@ export default function PartyDetail() {
           <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: 'center', mt: 0.5, flexWrap: 'wrap' }}>
             <Typography variant="body2" color="text.secondary">{row.code}</Typography>
             <StatusChip status={row.status} />
-            {row.doNotDeal && <Chip size="small" color="default" variant="filled" icon={<BlockOutlined />} label="Do not deal" sx={{ fontWeight: 700 }} />}
           </Stack>
         </Box>
-        <Button variant="contained" startIcon={<AddIcCallOutlined />} onClick={() => setLogOpen(true)}>Log call</Button>
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+          <PartyStatusSelect row={row} onDone={setToast} size="medium" />
+          <Button variant="contained" startIcon={<AddIcCallOutlined />} onClick={() => setLogOpen(true)}>Log call</Button>
+        </Stack>
       </Stack>
 
       <Grid container spacing={2}>

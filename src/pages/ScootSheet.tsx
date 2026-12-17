@@ -21,6 +21,7 @@ import LogCallDialog from '../components/LogCallDialog';
 import PageHeader from '../components/PageHeader';
 import PartyCard from '../components/PartyCard';
 import KindCards from '../components/KindCards';
+import PartyStatusSelect from '../components/PartyStatusSelect';
 import { useData } from '../data/DataContext';
 import { STATUS_GROUPS, type ScootRow, type StatusGroup } from '../lib/analytics';
 import type { StatusKind } from '../lib/status';
@@ -55,7 +56,8 @@ function StatusPill({ status }: { status: PartyStatus }) {
 }
 
 export default function ScootSheet() {
-  const { model, filteredRows: dealRows, dndRows, refMonth, companyId } = useData();
+  const { model, data, filteredRows: dealRows, dndRows, refMonth, companyId } = useData();
+  const owner = !!data?.user.owner;
   const t = useTheme();
   const phone = !useMediaQuery(t.breakpoints.up('md'));
   const [params, setParams] = useSearchParams();
@@ -77,9 +79,10 @@ export default function ScootSheet() {
   );
   const counts = useMemo(() => {
     const c: Partial<Record<StatusKind, number>> = {};
-    for (const r of filteredRows) c[r.status.kind] = (c[r.status.kind] ?? 0) + 1;
+    // the cards always count the parties we deal with, also while Do not deal is open
+    for (const r of dealRows) c[r.status.kind] = (c[r.status.kind] ?? 0) + 1;
     return c;
-  }, [filteredRows]);
+  }, [dealRows]);
 
   const setParam = (k: string, v: string) => {
     if (v) params.set(k, v);
@@ -117,7 +120,8 @@ export default function ScootSheet() {
       {
         field: 'status', headerName: 'Status', width: 215, headerAlign: 'center', align: 'center',
         valueGetter: (_v, r) => r.status.rank * 1e9 - r.gapKg,
-        renderCell: (p) => <StatusPill status={p.row.status} />,
+        // Do not deal list: owners change the sheet Status right here
+        renderCell: (p) => (dnd && owner ? <PartyStatusSelect row={p.row} onDone={setToast} /> : <StatusPill status={p.row.status} />),
       },
       {
         field: 'gapKg', headerName: 'Monthly Gap', type: 'number', width: 115,
@@ -172,7 +176,7 @@ export default function ScootSheet() {
       { field: 'mobile', headerName: 'Mobile', width: 120 },
       { field: 'gst', headerName: 'GST No', width: 165 },
     ];
-  }, [refMonth, t]);
+  }, [refMonth, t, dnd, owner]);
 
   const groups = useMemo<GridColumnGroupingModel>(() => [
     { groupId: 'lyGroup', headerName: 'Last Year Current Month', headerClassName: 'grp', headerAlign: 'center', children: [{ field: 'lyQty' }, { field: 'lyAmt' }] },
@@ -192,12 +196,12 @@ export default function ScootSheet() {
       />
       <DataWarning />
       <KindCards
-        counts={dnd ? {} : counts} total={dealRows.length} value={kind} onChange={setKind}
+        counts={counts} total={dealRows.length} value={kind} onChange={setKind}
         dnd={{ count: dndRows.length, on: dnd, onToggle: toggleDnd }}
       />
       {dnd && (
         <Alert severity="warning" icon={<BlockOutlined />} sx={{ mb: 1.5 }} action={<Button color="inherit" size="small" onClick={toggleDnd}>Show all parties</Button>}>
-          <b>Do not deal</b> — {companyId === 'sjae' ? 'SJAE' : 'Bright Paper'} parties from the &quot;Do Not Deal&quot; tab, plus any whose Status is &quot;Do Not Deal&quot; in the Company Master. They are left out of every other list and total. To bring one back, set its Status to Active (or Dormant) in the sheet.
+          <b>Do not deal</b> — {companyId === 'sjae' ? 'SJAE' : 'Bright Paper'} parties from the &quot;Do Not Deal&quot; tab, plus any whose Status is &quot;Do Not Deal&quot; in the Company Master. They are left out of every other list and total. To bring one back, change its Status to Active or Dormant here (or in the sheet).
         </Alert>
       )}
       {groupLabel && (

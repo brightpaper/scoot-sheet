@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { COMPANIES, MASTER, type CompanyServerConfig } from './config.js';
-import { batchGet, rangeOf, tabByGid } from './google.js';
+import { batchGet, batchUpdate, rangeOf, tabByGid, type TabInfo } from './google.js';
 
 /* ---------- Types ---------- */
 
@@ -475,6 +475,78 @@ export async function loadCompany(c: CompanyServerConfig, fresh = false): Promis
   // same calls array as the cache, so addCachedCall() still shows a new call at once
   const parties = withDoNotDeal(c.id, partiesFromMaster(c.id, master, raw.parties, here, there), dnd, raw.parties, master);
   return { ...raw, parties, fromMaster: true };
+}
+
+/* ---------- Status column: written from the app ---------- */
+
+export const STATUS_WORDS = ['Active', 'Dormant', 'Do Not Deal'] as const;
+export type StatusWord = (typeof STATUS_WORDS)[number];
+
+const csvCell = (v: unknown) => { const t = String(v ?? ''); return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+
+/**
+ * Row and column of a party's "Status" cell: the Do Not Deal tab first, else the Company
+ * Master. A missing "Status" header in the Do Not Deal tab is added after its last column.
+ */
+function statusCell(rows: unknown[][], codeAliases: string[]) {
+  const h = headerIndex(rows[0] ?? [], { code: codeAliases, status: ['Status'] });
+  return { code: h.code, status: h.status, width: (rows[0] ?? []).length };
+}
+
+/** Set a party's Status (Active / Dormant / Do Not Deal). Returns which tab was written. */
+export async function setPartyStatus(code: string, status: StatusWord): Promise<'Do Not Deal' | 'Company Master'> {
+  const find = (rows: unknown[][], aliases: string[]) => {
+    const c = statusCell(rows, aliases);
+    const i = c.code < 0 ? -1 : rows.findIndex((r, k) => k > 0 && str(r[c.code]).toUpperCase() === code.toUpperCase());
+    return { ...c, row: i };
+  };
+  const devDir = !process.env.VERCEL && process.env.DEV_DATA_DIR;
+  try {
+    if (devDir) {
+      for (const [file, aliases, tab] of [['donotdeal.csv', DND_COLS.code, 'Do Not Deal'], ['master.csv', MASTER_COLS.code, 'Company Master']] as const) {
+        const f = path.join(devDir, file);
+        if (!fs.existsSync(f)) continue;
+        const rows = readCsv(f).map((r) => r.map(String));
+        const at = find(rows, [...aliases]);
+        if (at.row < 0) continue;
+        let col = at.status;
+        if (col < 0) { col = at.width; rows[0][col] = 'Status'; }
+        rows[at.row][col] = status;
+        fs.writeFileSync(f, rows.map((r) => r.map(csvCell).join(',')).join('\n') + '\n');
+        return tab;
+      }
+      throw new Error(`${code} is not in the Do Not Deal tab or the Company Master.`);
+    }
+
+    const write = async (t: TabInfo, row: number, col: number, header: boolean) => {
+      const cell = (r: number, v: string) => ({
+        updateCells: { start: { sheetId: t.sheetId, rowIndex: r, columnIndex: col }, rows: [{ values: [{ userEnteredValue: { stringValue: v } }] }], fields: 'userEnteredValue' },
+      });
+      const req: unknown[] = [];
+      if (col >= t.columnCount) req.push({ appendDimension: { sheetId: t.sheetId, dimension: 'COLUMNS', length: col - t.columnCount + 1 } });
+      if (header) req.push(cell(0, 'Status'));
+      req.push(cell(row, status));
+      await batchUpdate(MASTER.spreadsheetId, req);
+    };
+    const tD = await tabByGid(MASTER.spreadsheetId, MASTER.doNotDealGid);
+    const [dRows] = await batchGet(MASTER.spreadsheetId, [rangeOf(tD.title, 'A:AZ')]);
+    const d = find(dRows, DND_COLS.code);
+    if (d.row > 0) {
+      await write(tD, d.row, d.status >= 0 ? d.status : d.width, d.status < 0);
+      return 'Do Not Deal';
+    }
+    const tM = await tabByGid(MASTER.spreadsheetId, MASTER.gid);
+    const [mRows] = await batchGet(MASTER.spreadsheetId, [rangeOf(tM.title, 'A:AZ')]);
+    const m = find(mRows, MASTER_COLS.code);
+    if (m.row < 0) throw new Error(`${code} is not in the Do Not Deal tab or the Company Master.`);
+    if (m.status < 0) throw new Error('The Company Master has no "Status" column.');
+    await write(tM, m.row, m.status, false);
+    return 'Company Master';
+  } finally {
+    // the next read shows the change at once
+    masterCache = null;
+    dndCache = null;
+  }
 }
 
 /** After a call is written, add it to the cached copy so the next read shows it at once. */

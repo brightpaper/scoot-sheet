@@ -66,7 +66,8 @@ export interface ScootRow {
   mobile: string;
   gst: string;
   coordinator: string; // Sales Co-ordinator
-  doNotDeal: boolean; // Company Master "Do Not Deal" tab
+  doNotDeal: boolean; // Status "Do Not Deal" (Company Master / Do Not Deal tab)
+  markedDormant: boolean; // Status "Dormant", set by hand
   lyItems: string[];
   cyItems: string[];
   missedItems: string[];
@@ -215,6 +216,7 @@ export function buildModel(data: ApiData, refMonth: number): Model {
       gst: p.gst,
       coordinator: p.coordinator,
       doNotDeal: !!p.doNotDeal,
+      markedDormant: !!p.markedDormant,
       lyItems: lastList,
       cyItems: curList,
       missedItems: missedFrom(lastList, curList),
