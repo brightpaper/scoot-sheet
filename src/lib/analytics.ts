@@ -169,12 +169,11 @@ export function buildModel(data: ApiData, refMonth: number): Model {
     const last3 = [get(refMonth - 3), get(refMonth - 2), get(refMonth - 1)];
     const q = last3.map((m) => m.qty) as [number, number, number];
     const calc = statusOf(lyMonth.qty, q);
-    // The sheet Status decides Dormant and Do Not Deal; sales never make a party dormant.
-    // No business (no LY month, no last 3 months) and no Status written -> Do Not Deal, so the
-    // owner picks there who is Dormant and who is Active. Status "Active" with no business -> Watch.
+    // Only the sheet decides Do Not Deal (its tab or Status) and Dormant (Status); sales never
+    // move a party there. A Company Master party with no business stays in the list, under Watch.
     const noBusiness = calc.kind === 'dormant';
-    const doNotDeal = !!p.doNotDeal || (noBusiness && !p.markedDormant && !p.markedActive);
-    const st = doNotDeal ? { ...calc, label: p.doNotDeal ? 'DO NOT DEAL' : 'DO NOT DEAL · NO BUSINESS', kind: 'dormant' as const }
+    const doNotDeal = !!p.doNotDeal;
+    const st = doNotDeal ? { ...calc, label: 'DO NOT DEAL', kind: 'dormant' as const }
       : p.markedDormant ? { ...calc, label: 'DORMANT', kind: 'dormant' as const }
       : noBusiness ? { ...calc, label: 'WATCH · NO BUSINESS', kind: 'amber' as const } : calc;
     const drop = lyMonth.qty > 0 ? Math.round(((st.avg - lyMonth.qty) / lyMonth.qty) * 100) : st.avg > 0 ? 100 : 0;
