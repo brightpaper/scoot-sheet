@@ -31,8 +31,10 @@ export interface Party {
   state: string;
   gst: string;
   mobile: string;
-  /** In the Company Master's "Do Not Deal" tab for this company */
+  /** Status "Do Not Deal" (or listed in the Do Not Deal tab with a blank Status) */
   doNotDeal?: boolean;
+  /** Status "Dormant", set by hand in the Company Master or the Do Not Deal tab */
+  markedDormant?: boolean;
 }
 
 export interface Call {
@@ -66,6 +68,7 @@ export interface MasterRow {
   area: string;
   exec: string; // "Sales Exe" = Marketing Executive
   mobile: string;
+  status: string; // "Status": Active / Dormant / Do Not Deal (blank = Active)
 }
 
 /* ---------- Helpers ---------- */
@@ -144,11 +147,11 @@ const CODE_COLS = {
 };
 const DND_COLS = {
   code: ['Code', 'Party Code'], name: ['Party', 'Party Name'], city: ['City'], owner: ['Owner Name', 'Owner', 'Group'],
-  firm: ['Firm', 'Firm Name', 'Company'], mobile: ['Mobile', 'Mobile No'],
+  firm: ['Firm', 'Firm Name', 'Company'], mobile: ['Mobile', 'Mobile No'], status: ['Status'],
 };
 const MASTER_COLS = {
   code: ['Party Code', 'Code'], name: ['Party Name', 'Party'], owner: ['Group', 'Owner Name', 'Owner'], area: ['Area'],
-  exec: ['Sales Exe', 'Sales Executive', 'Marketing Executive'], mobile: ['Mobile', 'Mobile No'],
+  exec: ['Sales Exe', 'Sales Executive', 'Marketing Executive'], mobile: ['Mobile', 'Mobile No'], status: ['Status'],
 };
 export const CALL_COLS = {
   date: ['Date'], party: ['Party Name'], code: ['Party Code'], salesman: ['Sales Co-ordinator', 'Sales Coordinator', 'Marketing Executive', 'Salesman'],
@@ -248,13 +251,13 @@ function toMaster(rows: unknown[][]): MasterRow[] {
   for (let i = 1; i < rows.length; i++) {
     const r = rows[i];
     const g = (k: keyof typeof MASTER_COLS) => (c[k] >= 0 ? str(r[c[k]]) : '');
-    if (g('code')) out.push({ code: g('code'), name: g('name'), owner: g('owner'), area: g('area'), exec: g('exec').toUpperCase(), mobile: g('mobile') });
+    if (g('code')) out.push({ code: g('code'), name: g('name'), owner: g('owner'), area: g('area'), exec: g('exec').toUpperCase(), mobile: g('mobile'), status: g('status') });
   }
   return out;
 }
 
 /** One row of the "Do Not Deal" tab. */
-export interface DndRow { code: string; name: string; city: string; owner: string; firm: string; mobile: string }
+export interface DndRow { code: string; name: string; city: string; owner: string; firm: string; mobile: string; status: string }
 
 function toDnd(rows: unknown[][]): DndRow[] {
   if (!rows.length) return [];
@@ -263,7 +266,7 @@ function toDnd(rows: unknown[][]): DndRow[] {
   const out: DndRow[] = [];
   for (let i = 1; i < rows.length; i++) {
     const g = (k: keyof typeof DND_COLS) => (c[k] >= 0 ? str(rows[i][c[k]]) : '');
-    if (g('code')) out.push({ code: g('code'), name: g('name'), city: g('city'), owner: g('owner'), firm: g('firm').toUpperCase(), mobile: g('mobile') });
+    if (g('code')) out.push({ code: g('code'), name: g('name'), city: g('city'), owner: g('owner'), firm: g('firm').toUpperCase(), mobile: g('mobile'), status: g('status') });
   }
   return out;
 }
@@ -275,24 +278,51 @@ export function dndIn(companyId: string, d: DndRow): boolean {
   return companyId === 'bp' ? bp : sjae;
 }
 
+export type ListStatus = 'active' | 'dormant' | 'dnd' | '';
+
+/** A "Status" cell: Active / Dormant / Do Not Deal; anything else (or blank) is '' = not set. */
+export function listStatus(v: string): ListStatus {
+  const t = v.trim().toUpperCase();
+  if (!t) return '';
+  if (/NOT\s*DEAL|^DND$|NO\s*DEAL/.test(t)) return 'dnd';
+  if (/DORMANT|DORMAINT/.test(t)) return 'dormant';
+  if (/ACTIVE/.test(t)) return 'active';
+  return '';
+}
+
 /**
- * The company's parties plus its "Do Not Deal" ones, flagged. A party in both lists moves to
- * Do Not Deal. Marketing Executive of a Do Not Deal party: the master's, else the old Code tab's.
+ * The company's parties plus its "Do Not Deal" tab ones, sorted by their Status:
+ * - Do Not Deal tab row: its own Status decides; blank means Do Not Deal.
+ * - Company Master row: its Status decides; blank means Active.
+ * The Do Not Deal tab wins when a party is in both (its Status, when set).
+ * "Do Not Deal" -> doNotDeal (own section, out of every total); "Dormant" -> markedDormant;
+ * "Active" -> the normal list with its sale-based status.
+ * Marketing Executive of a party only in the Do Not Deal tab: the old Code tab's.
  */
-export function withDoNotDeal(companyId: string, parties: Party[], dnd: DndRow[], codeTab: Party[]): Party[] {
+export function withDoNotDeal(companyId: string, parties: Party[], dnd: DndRow[], codeTab: Party[], master: MasterRow[] = []): Party[] {
   const old = new Map(codeTab.filter((p) => p.code).map((p) => [p.code, p]));
   const mine = new Map(dnd.filter((d) => dndIn(companyId, d)).map((d) => [d.code, d]));
-  if (!mine.size) return parties;
-  const out = parties.map((p) => (mine.has(p.code) ? { ...p, doNotDeal: true } : p));
+  const mStatus = new Map(master.map((m) => [m.code, listStatus(m.status)]));
+  const decide = (code: string): ListStatus => {
+    const d = mine.get(code);
+    if (d) return listStatus(d.status) || mStatus.get(code) || 'dnd';
+    return mStatus.get(code) || 'active';
+  };
+  const flag = (p: Party): Party => {
+    const st = decide(p.code);
+    const { doNotDeal: _a, markedDormant: _b, ...rest } = p;
+    return st === 'dnd' ? { ...rest, doNotDeal: true } : st === 'dormant' ? { ...rest, markedDormant: true } : rest;
+  };
+  const out = parties.map(flag);
   const have = new Set(parties.map((p) => p.code));
   for (const d of mine.values()) {
     if (have.has(d.code)) continue;
     const o = old.get(d.code);
-    out.push({
+    out.push(flag({
       code: d.code, name: d.name || o?.name || d.code, owner: d.owner || o?.owner || '', coordinator: o?.coordinator || '',
       city: d.city || o?.city || '', area: o?.area || '', state: o?.state || '', gst: o?.gst || '',
-      mobile: hasMobile(d.mobile) || !o?.mobile ? d.mobile : o.mobile, doNotDeal: true,
-    });
+      mobile: hasMobile(d.mobile) || !o?.mobile ? d.mobile : o.mobile,
+    }));
   }
   return out;
 }
@@ -443,7 +473,7 @@ export async function loadCompany(c: CompanyServerConfig, fresh = false): Promis
   const here = new Set(raw.sales.map((s) => s.code));
   const there = new Set((otherRaw?.sales ?? []).map((s) => s.code));
   // same calls array as the cache, so addCachedCall() still shows a new call at once
-  const parties = withDoNotDeal(c.id, partiesFromMaster(c.id, master, raw.parties, here, there), dnd, raw.parties);
+  const parties = withDoNotDeal(c.id, partiesFromMaster(c.id, master, raw.parties, here, there), dnd, raw.parties, master);
   return { ...raw, parties, fromMaster: true };
 }
 

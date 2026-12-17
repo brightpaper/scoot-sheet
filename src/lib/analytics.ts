@@ -167,7 +167,10 @@ export function buildModel(data: ApiData, refMonth: number): Model {
     const lyMonth = get(refMonth - 12);
     const last3 = [get(refMonth - 3), get(refMonth - 2), get(refMonth - 1)];
     const q = last3.map((m) => m.qty) as [number, number, number];
-    const st = statusOf(lyMonth.qty, q);
+    const calc = statusOf(lyMonth.qty, q);
+    // a Status set by hand in the sheet beats the sale-based one
+    const st = p.doNotDeal ? { ...calc, label: 'DO NOT DEAL', kind: 'dormant' as const }
+      : p.markedDormant ? { ...calc, label: 'DORMANT · MARKED', kind: 'dormant' as const } : calc;
     const drop = lyMonth.qty > 0 ? Math.round(((st.avg - lyMonth.qty) / lyMonth.qty) * 100) : st.avg > 0 ? 100 : 0;
 
     let cyQ = 0, cyA = 0, lyQ = 0, lyA = 0;

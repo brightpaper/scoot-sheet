@@ -197,7 +197,7 @@ export default function ScootSheet() {
       />
       {dnd && (
         <Alert severity="warning" icon={<BlockOutlined />} sx={{ mb: 1.5 }} action={<Button color="inherit" size="small" onClick={toggleDnd}>Show all parties</Button>}>
-          <b>Do not deal</b> — {companyId === 'sjae' ? 'SJAE' : 'Bright Paper'} parties in the Company Master&apos;s &quot;Do Not Deal&quot; tab. They are left out of every other list and total.
+          <b>Do not deal</b> — {companyId === 'sjae' ? 'SJAE' : 'Bright Paper'} parties from the &quot;Do Not Deal&quot; tab, plus any whose Status is &quot;Do Not Deal&quot; in the Company Master. They are left out of every other list and total. To bring one back, set its Status to Active (or Dormant) in the sheet.
         </Alert>
       )}
       {groupLabel && (
