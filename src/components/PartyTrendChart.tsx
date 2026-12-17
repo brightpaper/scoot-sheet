@@ -84,7 +84,7 @@ export default function PartyTrendChart({ bills, lyFyStart, cyFyStart, refMonth 
 }) {
   const t = useTheme();
   const viz = t.palette.mode === 'dark' ? VIZ.dark : VIZ.light;
-  const [measure, setMeasure] = useState<Measure>('qty');
+  const [measure, setMeasure] = useState<Measure>('amt'); // opens on amount, like the Power BI chart
   const [division, setDivision] = useState('');
   const [gsm, setGsm] = useState('');
   const elapsed = Math.min(12, refMonth - cyFyStart + 1);
@@ -132,8 +132,11 @@ export default function PartyTrendChart({ bills, lyFyStart, cyFyStart, refMonth 
 
   const fmt = (v: number) => (measure === 'qty' ? fmtKg(v) : fmtINR(v));
   const fmtAlt = (v: number) => (measure === 'qty' ? fmtINR(v) : fmtKg(v));
-  // hover shows both: the chosen measure first, then the other one
-  const both = (v: number | null, alt: number) => (v === null ? '–' : `${fmt(v)} · ${fmtAlt(alt)}`);
+  // hover always leads with the KG, then the amount
+  const both = (v: number | null, alt: number) => {
+    if (v === null) return '–';
+    return measure === 'qty' ? `${fmt(v)} · ${fmtAlt(alt)}` : `${fmtAlt(alt)} · ${fmt(v)}`;
+  };
   const fmtShort = (v: number) => (measure === 'qty' ? fmtMT(v) : fmtINRShort(v));
   const label = (v: number) => (measure === 'qty'
     ? (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(Math.round(v)))
@@ -169,8 +172,8 @@ export default function PartyTrendChart({ bills, lyFyStart, cyFyStart, refMonth 
           </Box>
           <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
             <ToggleButtonGroup size="small" exclusive value={measure} onChange={(_, v: Measure | null) => v && setMeasure(v)}>
-              <ToggleButton value="qty">Qty (KG)</ToggleButton>
               <ToggleButton value="amt">Amount (₹)</ToggleButton>
+              <ToggleButton value="qty">Qty (KG)</ToggleButton>
             </ToggleButtonGroup>
             <TextField select size="small" label="Division" value={division} onChange={(e) => setDivision(e.target.value)}
               sx={{ minWidth: 130 }} slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
