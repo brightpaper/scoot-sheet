@@ -90,10 +90,6 @@ export default function PartyTrendChart({ bills, lyFyStart, cyFyStart, refMonth 
   const elapsed = Math.min(12, refMonth - cyFyStart + 1);
 
   const divisions = useMemo(() => [...new Set((bills ?? []).map((b) => b.division || 'OTHER'))].sort(), [bills]);
-  const gsms = useMemo(() => {
-    const have = new Set((bills ?? []).map((b) => gsmRange(b.gsm)));
-    return [...GSM_RANGES.map((r) => r.label), 'No GSM'].filter((l) => have.has(l));
-  }, [bills]);
 
   const { ly, cy, lyAlt, cyAlt, byGsm } = useMemo(() => {
     const ly = Array<number>(12).fill(0);
@@ -179,11 +175,6 @@ export default function PartyTrendChart({ bills, lyFyStart, cyFyStart, refMonth 
               sx={{ minWidth: 130 }} slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
               <MenuItem value="">All</MenuItem>
               {divisions.map((d) => <MenuItem key={d} value={d}>{d}</MenuItem>)}
-            </TextField>
-            <TextField select size="small" label="GSM range" value={gsm} onChange={(e) => setGsm(e.target.value)}
-              sx={{ minWidth: 130 }} slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
-              <MenuItem value="">All</MenuItem>
-              {gsms.map((g) => <MenuItem key={g} value={g}>{g}</MenuItem>)}
             </TextField>
           </Stack>
         </Stack>
