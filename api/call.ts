@@ -2,6 +2,8 @@ import { HttpError, requireUser } from './_lib/auth.js';
 import { CALL_LOG, companyById } from './_lib/config.js';
 import { batchGet, batchUpdate, rangeOf, tabByGid } from './_lib/google.js';
 import { handler } from './_lib/http.js';
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
 import { addCachedCall, CALL_COLS, headerIndex, loadCompany, type Call } from './_lib/load.js';
 import { scopeFor } from './_lib/scope.js';
 
@@ -70,6 +72,19 @@ export default handler(async (req) => {
   }
   const remark = str(b.remark);
   const contact = str(b.contact);
+
+  // Local dev (DEV_DATA_DIR): there is no Google login on this computer, so the call goes to a
+  // local file instead of the real CALL LOG. Live (Vercel) always writes the sheet.
+  const devDir = !process.env.VERCEL && process.env.DEV_DATA_DIR;
+  if (devDir) {
+    const t0 = todayIST();
+    const call: Call = { row: 0, date: iso(t0.y, t0.m, t0.d), party: party.name, code, coordinator: salesman, remark, outcome, contact, contactNo, next };
+    const file = path.join(devDir, 'calls-local.json');
+    const old = await fs.readFile(file, 'utf8').then((x) => JSON.parse(x) as Call[]).catch(() => [] as Call[]);
+    await fs.writeFile(file, JSON.stringify([...old, { ...call, company: c.id }], null, 1));
+    addCachedCall(c.id, call);
+    return { call, msg: 'Saved on this computer only (local test) — not in the CALL LOG sheet.' };
+  }
 
   // ---- where to write: first empty row after the last row that has Date / Party / Sales Co-ordinator ----
   const tab = await tabByGid(c.spreadsheetId, c.gids.callLog, true);
