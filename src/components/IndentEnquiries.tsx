@@ -45,21 +45,22 @@ export function EnquiryFields({ value, onChange, options }: {
     </TextField>
   );
   return (
-    <Box sx={{ border: 1, borderColor: 'success.light', borderRadius: 2, p: 2, bgcolor: (t) => (t.palette.mode === 'dark' ? 'transparent' : '#f3fbf6') }}>
-      <Typography variant="subtitle2" sx={{ mb: 1.5 }}>Surat Indent enquiry</Typography>
-      <Stack spacing={1.5}>
-        <TextField size="small" label="Required" value={value.required} onChange={set('required')} required fullWidth
-          error={!value.required} placeholder="e.g. Natural craft rates, 120 GSM gold" />
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-          {sel('firm', 'Firm Name', options.firms)}
-          {sel('salesPerson', 'Sales Person Name', options.salesPeople, !!options.salesPerson)}
-        </Stack>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-          {sel('mode', 'Mode of Communication', options.modes)}
-          {sel('location', 'Location', options.locations)}
-          {sel('doer', 'Doer Name', options.doers)}
-        </Stack>
-      </Stack>
+    <Box sx={{ border: 1, borderColor: 'success.light', borderRadius: 2, overflow: 'hidden' }}>
+      <Box sx={{ px: 2, py: 1, bgcolor: (t) => (t.palette.mode === 'dark' ? 'rgba(46,125,50,.25)' : '#e8f5e9'), borderBottom: 1, borderColor: 'success.light' }}>
+        <Typography variant="subtitle2">Surat Indent enquiry</Typography>
+        <Typography variant="caption" color="text.secondary">Goes to the Enquiry Sheet when you save the call</Typography>
+      </Box>
+      <Box sx={{ p: 2, display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
+        <Box sx={{ gridColumn: '1 / -1' }}>
+          <TextField size="small" label="Required" value={value.required} onChange={set('required')} required fullWidth
+            error={!value.required.trim()} placeholder="e.g. Natural craft rates, 120 GSM gold" slotProps={{ inputLabel: { shrink: true } }} />
+        </Box>
+        <Box sx={{ gridColumn: '1 / -1' }}>{sel('firm', 'Firm Name', options.firms)}</Box>
+        {sel('salesPerson', 'Sales Person Name', options.salesPeople, !!options.salesPerson)}
+        {sel('doer', 'Doer Name', options.doers)}
+        {sel('mode', 'Mode of Communication', options.modes)}
+        {sel('location', 'Location', options.locations)}
+      </Box>
     </Box>
   );
 }
