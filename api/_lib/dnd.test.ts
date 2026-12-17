@@ -32,4 +32,8 @@ describe('Do Not Deal', () => {
       [], [m('M1', ''), m('M2', 'Dormant'), m('M3', 'Do not deal')]);
     expect(flags(out)).toEqual([['M1', 'active'], ['M2', 'dormant'], ['M3', 'dnd'], ['N1', 'active'], ['N2', 'dormant'], ['N3', 'dnd']]);
   });
+  it('only a written Active is marked active (blank is not)', () => {
+    const out = withDoNotDeal('bp', [p('M1'), p('M2')], [], [], [m('M1', ''), m('M2', 'Active')]);
+    expect(out.map((x) => [x.code, !!x.markedActive])).toEqual([['M1', false], ['M2', true]]);
+  });
 });

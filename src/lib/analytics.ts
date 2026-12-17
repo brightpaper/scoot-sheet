@@ -19,7 +19,7 @@ export const STATUS_GROUPS = [
   { key: 'watchPct', label: 'WATCH · DOWN 15–40%', kind: 'amber' },
   { key: 'uneven', label: 'UNEVEN · MONTH LOW', kind: 'amber' },
   { key: 'new', label: 'NEW · RECENTLY STARTED', kind: 'fresh' },
-  { key: 'dormant', label: 'DORMANT · NO BUSINESS', kind: 'dormant' },
+  { key: 'dormant', label: 'DORMANT', kind: 'dormant' },
   { key: 'up', label: 'UP', kind: 'green' },
   { key: 'steady', label: 'STEADY', kind: 'green' },
 ] as const satisfies readonly { key: string; label: string; kind: StatusKind }[];
@@ -169,9 +169,14 @@ export function buildModel(data: ApiData, refMonth: number): Model {
     const last3 = [get(refMonth - 3), get(refMonth - 2), get(refMonth - 1)];
     const q = last3.map((m) => m.qty) as [number, number, number];
     const calc = statusOf(lyMonth.qty, q);
-    // a Status set by hand in the sheet beats the sale-based one
-    const st = p.doNotDeal ? { ...calc, label: 'DO NOT DEAL', kind: 'dormant' as const }
-      : p.markedDormant ? { ...calc, label: 'DORMANT · MARKED', kind: 'dormant' as const } : calc;
+    // The sheet Status decides Dormant and Do Not Deal; sales never make a party dormant.
+    // No business (no LY month, no last 3 months) and no Status written -> Do Not Deal, so the
+    // owner picks there who is Dormant and who is Active. Status "Active" with no business -> Watch.
+    const noBusiness = calc.kind === 'dormant';
+    const doNotDeal = !!p.doNotDeal || (noBusiness && !p.markedDormant && !p.markedActive);
+    const st = doNotDeal ? { ...calc, label: p.doNotDeal ? 'DO NOT DEAL' : 'DO NOT DEAL · NO BUSINESS', kind: 'dormant' as const }
+      : p.markedDormant ? { ...calc, label: 'DORMANT', kind: 'dormant' as const }
+      : noBusiness ? { ...calc, label: 'WATCH · NO BUSINESS', kind: 'amber' as const } : calc;
     const drop = lyMonth.qty > 0 ? Math.round(((st.avg - lyMonth.qty) / lyMonth.qty) * 100) : st.avg > 0 ? 100 : 0;
 
     let cyQ = 0, cyA = 0, lyQ = 0, lyA = 0;
@@ -215,7 +220,7 @@ export function buildModel(data: ApiData, refMonth: number): Model {
       mobile: p.mobile,
       gst: p.gst,
       coordinator: p.coordinator,
-      doNotDeal: !!p.doNotDeal,
+      doNotDeal,
       markedDormant: !!p.markedDormant,
       lyItems: lastList,
       cyItems: curList,

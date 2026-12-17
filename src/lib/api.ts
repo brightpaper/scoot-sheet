@@ -24,6 +24,7 @@ export interface ApiParty {
   sm: Record<string, Record<string, number>>; // bill "Sales Man Name" -> monthKey -> qty
   doNotDeal?: boolean; // Status "Do Not Deal" (Company Master / Do Not Deal tab)
   markedDormant?: boolean; // Status "Dormant", set by hand
+  markedActive?: boolean; // Status "Active" written in the sheet
 }
 
 export interface ApiCall {

@@ -35,6 +35,8 @@ export interface Party {
   doNotDeal?: boolean;
   /** Status "Dormant", set by hand in the Company Master or the Do Not Deal tab */
   markedDormant?: boolean;
+  /** Status "Active" written in the sheet (not just blank): never moved to Do Not Deal for no business */
+  markedActive?: boolean;
 }
 
 export interface Call {
@@ -303,15 +305,19 @@ export function withDoNotDeal(companyId: string, parties: Party[], dnd: DndRow[]
   const old = new Map(codeTab.filter((p) => p.code).map((p) => [p.code, p]));
   const mine = new Map(dnd.filter((d) => dndIn(companyId, d)).map((d) => [d.code, d]));
   const mStatus = new Map(master.map((m) => [m.code, listStatus(m.status)]));
+  // the Status written in the sheet; '' = nothing written (Do Not Deal tab row -> dnd)
   const decide = (code: string): ListStatus => {
     const d = mine.get(code);
     if (d) return listStatus(d.status) || mStatus.get(code) || 'dnd';
-    return mStatus.get(code) || 'active';
+    return mStatus.get(code) || '';
   };
   const flag = (p: Party): Party => {
     const st = decide(p.code);
-    const { doNotDeal: _a, markedDormant: _b, ...rest } = p;
-    return st === 'dnd' ? { ...rest, doNotDeal: true } : st === 'dormant' ? { ...rest, markedDormant: true } : rest;
+    const { doNotDeal: _a, markedDormant: _b, markedActive: _c, ...rest } = p;
+    if (st === 'dnd') return { ...rest, doNotDeal: true };
+    if (st === 'dormant') return { ...rest, markedDormant: true };
+    if (st === 'active') return { ...rest, markedActive: true };
+    return rest;
   };
   const out = parties.map(flag);
   const have = new Set(parties.map((p) => p.code));
