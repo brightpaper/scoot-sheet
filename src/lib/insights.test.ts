@@ -23,7 +23,7 @@ describe('Why follow up: call guide', () => {
   it('a steady year with one empty month is a gentle check-in, greeting the owner by name', () => {
     const bills = [...monthly(2025, 3, 11, 'FBB 350 GSM TNPL', 1000), ...monthly(2026, 3, 9, 'FBB 350 GSM TNPL', 1000)];
     const g = callGuide({ ...base, bills, refMonth: mk(2026, 11), dataEnd: mk(2026, 10) });
-    expect(g.mood).toBe('Halki si check-in call — Nov mein order nahi aaya');
+    expect(g.mood).toBe('Check-in call — no order in Nov');
     expect(g.open).toContain('"Namaste Ashutosh ji, main Suresh, Bright Paper se bol raha hoon.');
     expect(g.close).toContain('Dec ka maal (lagbhag 1 MT) ready');
   });
@@ -31,16 +31,16 @@ describe('Why follow up: call guide', () => {
   it('never tells the party about our rate; a rate rise is an internal note only', () => {
     const bills = [...monthly(2025, 3, 5, 'CP 16 BF 120 GSM VARUDI', 2000, 30), ...monthly(2026, 3, 5, 'CP 16 BF 120 GSM VARUDI', 1000, 34)];
     const g = callGuide({ ...base, bills, refMonth: mk(2026, 6), dataEnd: mk(2026, 5) });
-    expect(g.mood).toBe('Apna share wapas lo — party kam le rahi hai');
+    expect(g.mood).toBe('Share recovery call — volume below last year');
     const spoken = [g.open, g.close, ...g.ask, ...g.talk].join(' ');
     expect(spoken).not.toMatch(/rate/i);
-    expect(g.avoid.join(' ')).toContain('Andar ki baat: CP 16 BF 120 GSM pe hamara rate pichhle saal se 13% zyada');
+    expect(g.avoid.join(' ')).toContain('Internal note: CP 16 BF 120 GSM pe hamara rate pichhle saal se 13% zyada');
   });
 
   it('three empty months is a reconnect call', () => {
     const bills = monthly(2025, 3, 11, 'DB 200 GSM X', 800);
     const g = callGuide({ ...base, bills, refMonth: mk(2026, 11), dataEnd: mk(2026, 10) });
-    expect(g.mood).toBe('Reconnect — party chup ho gayi hai');
+    expect(g.mood).toBe('Reconnect call — no order in the last 3 months');
     expect(all(g)).toContain('10/12/2025 ke baad koi order nahi aaya');
   });
 });

@@ -90,7 +90,7 @@ export function callGuide(x: InsightInput): CallGuide {
   // ---------- no bills at all: an introduction call ----------
   if (!bills.length) {
     return {
-      mood: 'Naya contact — apna introduction do',
+      mood: 'New contact — introduction call',
       why: ['Is party ka abhi tak koi bill nahi hai. Har regular customer ek achhi pehli call se hi bana hai.'],
       open: `${hello} Hum aapke area mein kaafi units ko kraft paper aur duplex board supply karte hain — socha aapse bhi milna chahiye."`,
       talk: ['Samjho wo kya banate hain, kaunsa paper use karte hain aur mahine mein kitna.', '"Hum samples bhej dete hain, aap khud quality check kar lijiye."'],
@@ -142,40 +142,40 @@ export function callGuide(x: InsightInput): CallGuide {
 
   if (lost) {
     // ---------- no order for 3 months: reconnect ----------
-    mood = 'Reconnect — party chup ho gayi hai';
-    why.push(`${dmy(lastDate)} ke baad koi order nahi aaya.${lyFull > 0 ? ` Pichhle saal inhone humse ${amount(lyFull)} liya tha — inhe wapas laana zaroori hai.` : ''}`);
-    if (nextLine) why.push(nextLine + ' Wapas judne ka yahi sahi time hai.');
-    open = `${hello} Kaafi time ho gaya baat kiye — socha aapka aur kaam ka haal-chaal pooch loon."`;
-    talk.push('Pehle personal baat karo — order se pehle unke kaam aur market ka haal poochho.');
-    talk.push(`Achhe din yaad dilao: "Hum aapko ${mainName} regular dete the — umeed hai aapko achha laga tha."`);
+    mood = 'Reconnect call — no order in the last 3 months';
+    why.push(`${dmy(lastDate)} ke baad koi order nahi aaya.${lyFull > 0 ? ` Pichhle saal inhone humse ${amount(lyFull)} liya tha — ye account wapas laana zaroori hai.` : ''}`);
+    if (nextLine) why.push(nextLine + ' Dobara connect karne ka yahi sahi samay hai.');
+    open = `${hello} Kaafi samay se baat nahi hui — aapke business ka update lena chahta tha."`;
+    talk.push('Pehle unke business aur market ki situation samjho, phir order ki baat karo.');
+    talk.push(`Purana relationship yaad dilao: "Hum aapko ${mainName} regular dete the — umeed hai aapko achha laga tha."`);
     if (stopped.length) talk.push(`Batao ki ${list(stopped)} bhi jab chahiye tab de sakte hain.`);
     ask.push('"Aajkal kaam thoda slow hai, ya abhi kahin aur se paper le rahe ho?"');
     ask.push('"Hamari taraf se koi kami rahi ho — quality, delivery ya late — toh zaroor batao, theek karenge."');
     ask.push(`"${thisMon} ka kya plan hai?"`);
-    avoid.push('Order band hone ki shikayat mat karo; unke liye wapas aana aasaan banao.');
-    close = `"Main ${mainName} aapke liye ready rakhta hoon — ${thisMon} mein chhota sa trial order bhi de do toh phir se shuru karte hain."`;
+    avoid.push('Order band hone par complaint mat karo; dobara shuru karna unke liye aasaan banao.');
+    close = `"Main ${mainName} aapke liye ready rakhta hoon — ${thisMon} mein ek trial order se dobara shuru kar sakte hain."`;
   } else if (nil.length) {
     // ---------- one or two empty months: gentle check-in ----------
     const gap = list(nil.map((m) => MON(m.k)));
-    mood = `Halki si check-in call — ${gap} mein order nahi aaya`;
+    mood = `Check-in call — no order in ${gap}`;
     if (year) why.push(`${trend >= -10 ? 'Saal achha chal raha hai' : 'Is saal business thoda kam hai'} (${year}), par ${gap} mein kuch nahi aaya.`);
-    if (nextLine) why.push(nextLine + ' Abhi ek friendly call se ye order pakka ho sakta hai, kisi aur ke lene se pehle.');
+    if (nextLine) why.push(nextLine + ' Abhi call karke ye order samay se confirm kar lena chahiye.');
     open = `${hello} Is saal ke business ke liye bahut dhanyavaad. ${gap} mein aapka order nahi dikha — bas poochna tha sab theek hai na?"`;
-    talk.push(`Unki tareef karo: "${mainName} aapke yahan regular ja raha hai — ye hamare liye bahut maayne rakhta hai."`);
+    talk.push(`Appreciation: "${mainName} aapke yahan regular ja raha hai — aapke bharose ke liye dhanyavaad."`);
     if (nextLy > 0) talk.push(`${thisMon} saath mein plan karo: "Pichhle ${thisMon} aapko lagbhag ${amount(nextLy)} laga tha — is baar bhi utna plan kar lein?"`);
     if (stopped.length) talk.push(`Yaad dilao ki ${list(stopped)} bhi hai, jo wo pehle lete the.`);
-    ask.push(`"${gap} mein kaam slow tha, ya stock pada hua hai?"`);
+    ask.push(`"${gap} mein kaam slow tha, ya stock available tha?"`);
     ask.push(`"${thisMon} mein ${mainName} kitna lagega, aur kab tak chahiye?"`);
     ask.push('"Delivery ya quality mein hum kuch aur achha kar sakte hain kya?"');
     close = `"Aapka ${thisMon} ka maal${nextLy > 0 ? ` (lagbhag ${amount(nextLy)})` : ''} ready rakhta hoon — ${thisMon} ke pehle hafte ke liye book kar doon?"`;
   } else if (trend < -10) {
     // ---------- buying, but less: win back the share ----------
-    mood = 'Apna share wapas lo — party kam le rahi hai';
-    why.push(`Abhi bhi humse le rahe hain, par kam (${year}, ${trend}%). Rishta zinda hai — baaki maal kahin aur ja raha hai.`);
+    mood = 'Share recovery call — volume below last year';
+    why.push(`Abhi bhi humse le rahe hain, par kam (${year}, ${trend}%). Relationship bana hua hai — baaki quantity kisi aur supplier ke paas ja rahi hai.`);
     if (stopped.length) why.push(`${list(stopped)} humse lena band kar diya hai.`);
     if (nextLine) why.push(nextLine);
     open = `${hello} Humare saath bane rehne ke liye dhanyavaad. Aapki requirement achhe se samajhna chahta tha, taaki poora kaam hum sambhal sakein."`;
-    talk.push('Unke kaam mein interest dikhao: kaunse job chal rahe hain, koi naye customer?');
+    talk.push('Unke business mein interest dikhao: kaunse job chal rahe hain, koi naye customer?');
     talk.push(`"Hum aapki ${mainName} ki poori requirement supply karna chahte hain, sirf thoda sa nahi."`);
     if (stopped.length) talk.push(`"Aap pehle humse ${stopped[0]} lete the — jab chahiye tab phir se de sakte hain."`);
     ask.push(`"Mahine mein ${mainName} total kitna lagta hai?"`);
@@ -184,24 +184,24 @@ export function callGuide(x: InsightInput): CallGuide {
     close = `"${thisMon} ki poori requirement hum sambhal lete hain — quantity abhi note kar loon?"`;
   } else if (ly === 0 && cy > 0) {
     // ---------- new this year: build the relationship ----------
-    mood = 'Naya account — rishta mazboot karo';
-    why.push(`Is saal humse lena shuru kiya hai (${span(x.cyFyStart, end)} mein ${amount(cy)}). Shuru ke mahine hi tay karte hain ki party tikegi ya nahi.`);
+    mood = 'New account — relationship building call';
+    why.push(`Is saal humse lena shuru kiya hai (${span(x.cyFyStart, end)} mein ${amount(cy)}). Shuru ke mahino ki service se hi long-term relationship banta hai.`);
     open = `${hello} Is saal humein chunne ke liye dhanyavaad — poochna tha hamara maal aapke yahan kaisa chal raha hai."`;
     talk.push(`${mainName} pe sachcha feedback maango — quality, packing, delivery time.`);
-    talk.push('Batao ki koi bhi dikkat ho toh kisse baat karein, taaki unhe lage unka dhyan rakha ja raha hai.');
+    talk.push('Contact person bata do — koi bhi issue ho toh seedha kisse baat karein.');
     ask.push('"Maal aapki machine pe kaisa chal raha hai?"');
     ask.push('"Aur kaunse grade use karte ho jo hum bhi de sakte hain?"');
     ask.push(`"${thisMon} mein kya lagega?"`);
     close = `"Hum aapke saath aage badhna chahte hain — ${thisMon} ka order plan kar loon?"`;
   } else {
     // ---------- steady or growing: thank and grow ----------
-    mood = trend > 10 ? 'Badhta hua account — shukriya bolo aur aur badhao' : 'Steady account — rishta garam rakho aur badhao';
-    if (year) why.push(`${trend > 10 ? `Business ${trend}% badha hai` : 'Business steady chal raha hai'} (${year}). Khush customer ko badhana sabse aasaan hota hai.`);
+    mood = trend > 10 ? 'Growing account — appreciation and growth call' : 'Steady account — relationship and growth call';
+    if (year) why.push(`${trend > 10 ? `Business ${trend}% badha hai` : 'Business steady chal raha hai'} (${year}). Satisfied customer ke saath business badhana sabse aasaan hota hai.`);
     if (nextLine) why.push(nextLine + ' Pehle se book kar lo.');
-    open = `${hello} Is saal ke business ke liye bahut dhanyavaad — aapke saath kaam karke bahut achha laga."`;
-    talk.push(`Unki tareef karo: "${mainName} aapke yahan regular ja raha hai — bharose ke liye dhanyavaad."`);
+    open = `${hello} Is saal ke business ke liye bahut dhanyavaad — aapke saath kaam karna hamesha achha raha hai."`;
+    talk.push(`Appreciation: "${mainName} aapke yahan regular ja raha hai — aapke bharose ke liye dhanyavaad."`);
     if (nextLy > 0) talk.push(`${thisMon} saath mein plan karo: "Pichhle ${thisMon} aapko lagbhag ${amount(nextLy)} laga tha — is baar bhi utna ready rakhein?"`);
-    talk.push('Naye job ya customer ke baare mein poochho — har naya job ek naya grade supply karne ka mauka hai.');
+    talk.push('Naye job ya customer ke baare mein poochho — har naya job naya grade supply karne ka mauka hai.');
     ask.push(`"${thisMon} mein ${mainName} kitna lagega?"`);
     ask.push('"Koi aur grade ya GSM bahar se lete ho jo hum bhi de sakte hain?"');
     ask.push('"Delivery mein hum kuch aur achha kar sakte hain kya?"');
@@ -209,7 +209,7 @@ export function callGuide(x: InsightInput): CallGuide {
   }
 
   // internal only: never said to the party
-  if (dearer) avoid.push(`Andar ki baat: ${dearer.name} pe hamara rate pichhle saal se ${dearer.up}% zyada hai aur party ne kam liya — call se pehle owner se rate check kar lo.`);
+  if (dearer) avoid.push(`Internal note: ${dearer.name} pe hamara rate pichhle saal se ${dearer.up}% zyada hai aur party ne kam liya — call se pehle owner se rate check kar lo.`);
 
   return { mood, why, open, talk, ask, avoid, close };
 }
