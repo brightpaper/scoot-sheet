@@ -33,7 +33,7 @@ import { useData } from '../data/DataContext';
 import { fyLabel, growthPct, parseISO } from '../lib/analytics';
 import { fetchBills, type ApiBill } from '../lib/api';
 import { cleanMobile, followUp, mobileList } from '../lib/followup';
-import { analyseParty } from '../lib/insights';
+import { followUpExtra } from '../lib/insights';
 import { MONTHS_SHORT, fmtDate, fmtDateTime, fmtINR, fmtINRShort, fmtKg, fmtMT, mkLabel, mkMonth } from '../lib/format';
 
 function Info({ label, value }: { label: string; value: React.ReactNode }) {
@@ -134,9 +134,26 @@ export default function PartyDetail() {
     });
   }, [row, refMonth, companyId]);
 
-  const insight = useMemo(() => (bills && model ? analyseParty({
+  // points from the bills (same months LY vs CY, quarter, specs, rate, rhythm, coming month)
+  const extra = useMemo(() => (bills && model ? followUpExtra({
     bills, refMonth, cyFyStart: model.cyFyStart, lyFyStart: model.lyFyStart, dataEnd: model.maxMonth,
   }) : null), [bills, model, refMonth]);
+  const why = useMemo(() => {
+    if (!fu) return null;
+    const reasons = [...fu.reasons, ...(extra?.reasons ?? [])];
+    // the general questions, minus ones the bill points already ask better
+    const general = fu.asks.filter((q) => {
+      if (extra?.askedNext && /requirement for the coming month/i.test(q)) return false;
+      if (extra?.askedRate && /rate competitive/i.test(q)) return false;
+      if (extra?.moved.some((m) => q.includes(m))) return false; // a trial of an item they still buy from another mill
+      return true;
+    });
+    const asks = [...(extra?.asks ?? []), ...general];
+    const copyText = fu.copyText
+      .replace('\n\nAsk the party:', (extra?.reasons ?? []).map((r) => `\n  - ${r}`).join('') + '\n\nAsk the party:')
+      .replace(/Ask the party:[\s\S]*$/, 'Ask the party:' + asks.map((a) => `\n  - ${a}`).join(''));
+    return { reasons, asks, copyText };
+  }, [fu, extra]);
 
   const copy = async (text: string, what: string) => {
     try {
@@ -235,7 +252,7 @@ export default function PartyDetail() {
               <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
                 <Typography variant="subtitle2">Why follow up</Typography>
                 <Tooltip title="Copy internal note">
-                  <Button size="small" startIcon={<ContentCopy fontSize="small" />} onClick={() => copy(fu.copyText, 'Note')}>Copy note</Button>
+                  <Button size="small" startIcon={<ContentCopy fontSize="small" />} onClick={() => copy(why!.copyText, 'Note')}>Copy note</Button>
                 </Tooltip>
               </Stack>
               <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: 'center', mt: 1, flexWrap: 'wrap' }}>
@@ -243,11 +260,11 @@ export default function PartyDetail() {
                 <Typography variant="body2" color="text.secondary">{fu.priReason}</Typography>
               </Stack>
               <Box component="ul" sx={{ pl: 2.5, my: 1.5, '& li': { mb: 0.75 } }}>
-                {fu.reasons.map((r) => <Typography component="li" variant="body2" key={r}>{r}</Typography>)}
+                {why!.reasons.map((r) => <Typography component="li" variant="body2" key={r}>{r}</Typography>)}
               </Box>
               <Typography variant="subtitle2" sx={{ mt: 1 }}>Ask the party</Typography>
               <Box component="ul" sx={{ pl: 2.5, my: 1, '& li': { mb: 0.5 } }}>
-                {fu.asks.map((a) => <Typography component="li" variant="body2" key={a}>{a}</Typography>)}
+                {why!.asks.map((a) => <Typography component="li" variant="body2" key={a}>{a}</Typography>)}
               </Box>
             </CardContent>
           </Card>
@@ -287,51 +304,6 @@ export default function PartyDetail() {
                 }
                 slotProps={{ htmlInput: { inputMode: 'tel' } }}
               />
-            </CardContent>
-          </Card>
-        </Grid>
-
-        {/* Business analysis: LY vs CY by month / quarter / half, quality, rate, rhythm -> actions */}
-        <Grid size={12}>
-          <Card>
-            <CardContent>
-              <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
-                <Typography variant="subtitle2">Business analysis · for the call</Typography>
-                {insight && (
-                  <Tooltip title="Copy the analysis">
-                    <Button size="small" startIcon={<ContentCopy fontSize="small" />} onClick={() => copy(insight.copyText, 'Analysis')}>Copy analysis</Button>
-                  </Tooltip>
-                )}
-              </Stack>
-              {!insight ? (
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>{billErr ? 'Bills could not be loaded.' : 'Reading the bills…'}</Typography>
-              ) : (
-                <>
-                  <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{insight.headline}</Typography>
-                  <Grid container spacing={3} sx={{ mt: 0.5 }}>
-                    <Grid size={{ xs: 12, lg: 7 }}>
-                      {insight.sections.map((sec) => (
-                        <Box key={sec.title} sx={{ mb: 1.5 }}>
-                          <Typography variant="subtitle2">{sec.title}</Typography>
-                          <Box component="ul" sx={{ pl: 2.5, my: 0.75, '& li': { mb: 0.5 } }}>
-                            {sec.points.map((pt) => <Typography component="li" variant="body2" key={pt}>{pt}</Typography>)}
-                          </Box>
-                        </Box>
-                      ))}
-                    </Grid>
-                    <Grid size={{ xs: 12, lg: 5 }}>
-                      <Typography variant="subtitle2">Action plan</Typography>
-                      <Box component="ol" sx={{ pl: 2.5, my: 0.75, '& li': { mb: 0.75 } }}>
-                        {insight.actions.map((a) => <Typography component="li" variant="body2" key={a}>{a}</Typography>)}
-                      </Box>
-                      <Typography variant="subtitle2" sx={{ mt: 1.5 }}>Ask the party</Typography>
-                      <Box component="ul" sx={{ pl: 2.5, my: 0.75, '& li': { mb: 0.5 } }}>
-                        {insight.asks.map((a) => <Typography component="li" variant="body2" key={a}>{a}</Typography>)}
-                      </Box>
-                    </Grid>
-                  </Grid>
-                </>
-              )}
             </CardContent>
           </Card>
         </Grid>
