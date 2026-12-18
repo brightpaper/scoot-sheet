@@ -97,7 +97,6 @@ export const CALL_LOG = {
   CONTACT_NO_LEN: 10,
   HISTORY_MAX: 8,
   OUTCOMES: [
-    'Order mil gaya', // order received on the call: nothing to follow up
     'Order milega', // order promised: the date box asks when it is expected
     'Rate zyada hai',
     'Quality / GSM issue',
@@ -109,7 +108,7 @@ export const CALL_LOG = {
     'Party band / shifted',
   ],
   OUTCOME_COLORS: {
-    'Order mil gaya': '#a8e0bd',
+    'Order mil gaya': '#a8e0bd', // no longer offered (an order goes through "Order milega" → Surat Indent YES); kept for old rows
     'Order milega': '#d6f2e0',
     'Rate zyada hai': '#fdeacf',
     'Quality / GSM issue': '#fdeacf',

@@ -34,10 +34,7 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
   const [nextTime, setNextTime] = useState('');
   // "Order milega": no next call; the date box asks when the order is expected instead
   const won = /^order\s*milega$/i.test(outcome.trim());
-  // "Order mil gaya": the order is already in hand, so no date at all
-  const got = /^order\s*mil\s*gaya$/i.test(outcome.trim());
   useEffect(() => { if (won) setNextTime(''); }, [won]);
-  useEffect(() => { if (got) { setNext(''); setNextTime(''); } }, [got]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -160,9 +157,7 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
               error={!phoneOk} helperText={phoneOk ? '10 digits (+91 is removed)' : 'Must be 10 digits'} slotProps={{ htmlInput: { inputMode: 'tel' } }}
             />
           </Stack>
-          {got ? (
-            <Alert severity="success">Order received. No next call is needed; write the quality / quantity in the remark if you like.</Alert>
-          ) : won ? (
+          {won ? (
             <Stack spacing={2}>
             {opts ? <EnquiryFields value={enq} onChange={setEnq} options={opts} />
               : indent.error ? <Alert severity="error">Surat Indent could not be opened: {indent.error}</Alert>

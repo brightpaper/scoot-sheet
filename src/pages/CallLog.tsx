@@ -80,7 +80,6 @@ export default function CallLog() {
 
   if (!model) return null;
   const notCalledAtRisk = filteredRows.filter((r) => r.status.kind === 'red' && r.callsThisMonth === 0).length;
-  const orderGot = monthCalls.filter((c) => /^order\s*mil\s*gaya$/i.test(c.outcome.trim())).length;
   const orderExpected = monthCalls.filter((c) => /^order\s*milega$/i.test(c.outcome.trim())).length;
 
   return (
@@ -93,7 +92,7 @@ export default function CallLog() {
       <Grid container spacing={2}>
         <Grid size={{ xs: 6, md: 3 }}><KpiTile color="primary" label="Calls this month" value={String(monthCalls.length)} /></Grid>
         <Grid size={{ xs: 6, md: 3 }}><KpiTile color="info" label="Parties called" value={String(new Set(monthCalls.map((c) => c.code || c.party)).size)} /></Grid>
-        <Grid size={{ xs: 6, md: 3 }}><KpiTile color="success" label="Orders this month" value={`${orderGot} got · ${orderExpected} promised`} sub="“Order mil gaya” · “Order milega”" /></Grid>
+        <Grid size={{ xs: 6, md: 3 }}><KpiTile color="success" label="Orders promised this month" value={`${orderExpected}`} sub="“Order milega” calls · sent to Surat Indent" /></Grid>
         <Grid size={{ xs: 6, md: 3 }}><KpiTile color="error" label="No order / down, not called" value={String(notCalledAtRisk)} /></Grid>
 
         <Grid size={{ xs: 12, md: 5 }}>
