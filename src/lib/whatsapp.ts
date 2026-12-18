@@ -9,7 +9,7 @@ export const WA_CFG = {
   ITEM_WORD: 'grade', // CFG.ITEM_WORD
   COMPANY_TAGLINE: 'Kraft Paper & Duplex Board', // CFG.COMPANY_TAGLINE
   COMPANY_PHONE: '', // CFG.COMPANY_PHONE
-  COMPANY_LINE: '──────────────', // CFG.COMPANY_LINE
+  COMPANY_LINE: '', // CFG.COMPANY_LINE — no divider line (user asked to drop the dashes)
 };
 
 export function whatsappMessage(companyName: string, missedList: string[], cur3Qty: number, bigDrop: boolean,
@@ -22,7 +22,7 @@ export function whatsappMessage(companyName: string, missedList: string[], cur3Q
 
   // ---- header ----
   t.push("*" + companyName.toUpperCase() + "*");
-  if (WA_CFG.COMPANY_TAGLINE) t.push("_" + WA_CFG.COMPANY_TAGLINE + "_");
+  if (WA_CFG.COMPANY_TAGLINE) t.push(WA_CFG.COMPANY_TAGLINE);
   if (L) t.push(L);
   t.push("");
 
