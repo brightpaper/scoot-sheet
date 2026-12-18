@@ -22,8 +22,6 @@ import ContentCopy from '@mui/icons-material/ContentCopy';
 import NavigateBefore from '@mui/icons-material/NavigateBefore';
 import NavigateNext from '@mui/icons-material/NavigateNext';
 import WhatsApp from '@mui/icons-material/WhatsApp';
-import { BarChart } from '@mui/x-charts/BarChart';
-import MonthItemsTooltip, { MonthItemsContext, itemsByMonth } from '../components/MonthItemsTooltip';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import KpiTile from '../components/KpiTile';
 import PartyTrendChart from '../components/PartyTrendChart';
@@ -32,12 +30,10 @@ import LogCallDialog from '../components/LogCallDialog';
 import StatusChip from '../components/StatusChip';
 import { WA_COMPANIES } from '../config';
 import { useData } from '../data/DataContext';
-import { fyLabel, growthPct, monthlyTotals, parseISO } from '../lib/analytics';
+import { fyLabel, growthPct, parseISO } from '../lib/analytics';
 import { fetchBills, type ApiBill } from '../lib/api';
 import { cleanMobile, followUp, mobileList } from '../lib/followup';
 import { MONTHS_SHORT, fmtDate, fmtDateTime, fmtINR, fmtINRShort, fmtKg, fmtMT, mkLabel, mkMonth } from '../lib/format';
-import { VIZ } from '../theme';
-import { ChartCard } from './Dashboard';
 
 function Info({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -89,7 +85,6 @@ export default function PartyDetail() {
   // prev / next stay inside the list the party is in
   const filteredRows = row0?.doNotDeal ? dndRows : row0?.nonActive ? inactiveRows : dealRows;
   const t = useTheme();
-  const viz = t.palette.mode === 'dark' ? VIZ.dark : VIZ.light;
   const [logOpen, setLogOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [bills, setBills] = useState<BillRow[] | null>(null);
@@ -117,11 +112,6 @@ export default function PartyDetail() {
 
   // prev/next follow the Scoot Sheet order (same filters + status chip)
   const group = params.get('status') || '';
-  // qualities bought each month, for the monthly chart tooltip
-  const monthItems = useMemo(() => ({
-    items: bills ? itemsByMonth(bills) : null,
-    start: { ly: model?.lyFyStart ?? 0, cy: model?.cyFyStart ?? 0 },
-  }), [bills, model?.lyFyStart, model?.cyFyStart]);
   const order = useMemo(() => (group ? filteredRows.filter((r) => r.status.group === group) : filteredRows), [filteredRows, group]);
   const pos = order.findIndex((r) => r.code === code);
   const qs = group ? `?status=${group}` : '';
@@ -160,9 +150,6 @@ export default function PartyDetail() {
       </Alert>
     );
 
-  const cy = monthlyTotals(model, [code], model.cyFyStart);
-  const ly = monthlyTotals(model, [code], model.lyFyStart);
-  const elapsed = refMonth - model.cyFyStart + 1;
   const wa = cleanMobile(waNo);
   const shown = row.calls.slice(0, data.historyMax || 8);
   const older = row.calls.length - shown.length;
@@ -219,28 +206,10 @@ export default function PartyDetail() {
         </Grid>
         <Grid size={{ xs: 12, md: 8 }}>
           <Grid container spacing={2}>
-            <Grid size={{ xs: 6, xl: 3 }}><KpiTile color="primary" label={`${mkLabel(refMonth - 12)} qty`} value={fmtKg(row.lyMonth.qty)} sub={fmtINRShort(row.lyMonth.amount)} /></Grid>
-            <Grid size={{ xs: 6, xl: 3 }}><KpiTile color="info" label="Avg last 3 months" value={fmtKg(row.avg3Qty)} sub={`${row.nilMonths} nil month${row.nilMonths === 1 ? '' : 's'}`} /></Grid>
-            <Grid size={{ xs: 6, xl: 3 }}><KpiTile color={row.gapKg > 0 ? 'error' : 'success'} label="Monthly gap" value={fmtKg(row.gapKg)} sub={row.dropPct ? `${row.dropPct > 0 ? '+' : ''}${row.dropPct}% vs LY` : undefined} /></Grid>
-            <Grid size={{ xs: 6, xl: 3 }}><KpiTile color={row.cyFytdQty >= row.lyFytdQty ? 'success' : 'warning'} label="Qty FYTD" value={fmtMT(row.cyFytdQty)} delta={growthPct(row.cyFytdQty, row.lyFytdQty)} deltaLabel={`LY ${fmtMT(row.lyFytdQty)}`} /></Grid>
-            <Grid size={12}>
-              <ChartCard title="Monthly quantity (KG)" subtitle={`${fyLabel(model.cyFyStart)} vs ${fyLabel(model.lyFyStart)}`} height={220}>
-                <MonthItemsContext.Provider value={monthItems}>
-                <BarChart
-                  xAxis={[{ scaleType: 'band', data: MONTHS_SHORT.slice(3).concat(MONTHS_SHORT.slice(0, 3)), categoryGapRatio: 0.3, barGapRatio: 0.15 }]}
-                  yAxis={[{ valueFormatter: (v: number) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v)), width: 44 }]}
-                  series={[
-                    { id: 'ly', label: fyLabel(model.lyFyStart), data: ly.qty, color: viz.series[1], valueFormatter: (v) => fmtKg(v ?? 0) },
-                    { id: 'cy', label: fyLabel(model.cyFyStart), data: cy.qty.map((v, i) => (i < elapsed ? v : null)), color: viz.series[0], valueFormatter: (v) => (v === null ? '–' : fmtKg(v)) },
-                  ]}
-                  borderRadius={4}
-                  grid={{ horizontal: true }}
-                  margin={{ left: 0, right: 8, top: 8, bottom: 0 }}
-                  slots={{ tooltip: MonthItemsTooltip }}
-                />
-                </MonthItemsContext.Provider>
-              </ChartCard>
-            </Grid>
+            <Grid size={6}><KpiTile color="primary" label={`${mkLabel(refMonth - 12)} qty`} value={fmtKg(row.lyMonth.qty)} sub={fmtINRShort(row.lyMonth.amount)} /></Grid>
+            <Grid size={6}><KpiTile color="info" label="Avg last 3 months" value={fmtKg(row.avg3Qty)} sub={`${row.nilMonths} nil month${row.nilMonths === 1 ? '' : 's'}`} /></Grid>
+            <Grid size={6}><KpiTile color={row.gapKg > 0 ? 'error' : 'success'} label="Monthly gap" value={fmtKg(row.gapKg)} sub={row.dropPct ? `${row.dropPct > 0 ? '+' : ''}${row.dropPct}% vs LY` : undefined} /></Grid>
+            <Grid size={6}><KpiTile color={row.cyFytdQty >= row.lyFytdQty ? 'success' : 'warning'} label="Qty FYTD" value={fmtMT(row.cyFytdQty)} delta={growthPct(row.cyFytdQty, row.lyFytdQty)} deltaLabel={`LY ${fmtMT(row.lyFytdQty)}`} /></Grid>
           </Grid>
         </Grid>
 
