@@ -74,7 +74,7 @@ const billCols: GridColDef<BillRow>[] = [
 ];
 
 const PRIORITY_COLOR: Record<string, 'error' | 'warning' | 'info' | 'default' | 'success'> = {
-  CRITICAL: 'error', HIGH: 'error', MEDIUM: 'warning', NEW: 'info', DORMANT: 'default', HEALTHY: 'success',
+  CRITICAL: 'error', HIGH: 'error', MEDIUM: 'warning', DORMANT: 'default', HEALTHY: 'success',
 };
 
 export default function PartyDetail() {

@@ -6,7 +6,6 @@ import type { StatusKind } from '../lib/status';
 export const KIND_CHIP_COLOR: Record<StatusKind, ChipProps['color']> = {
   red: 'error',
   amber: 'warning',
-  fresh: 'info',
   dormant: 'default',
   green: 'success',
 };

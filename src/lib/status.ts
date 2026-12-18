@@ -5,7 +5,7 @@
  * Status is calculated on QTY (KG), never on rupees.
  */
 
-export type StatusKind = 'red' | 'amber' | 'fresh' | 'dormant' | 'green';
+export type StatusKind = 'red' | 'amber' | 'dormant' | 'green';
 
 export const STATUS_CFG = {
   DROP_ALERT_PCT: 40, // CFG.DROP_ALERT_PCT
@@ -42,9 +42,6 @@ export function statusOf(lyQty: number, q: [number, number, number]): StatusResu
   const zeros = q.filter((x) => x === 0).length;
   const best = Math.max(q[0], q[1], q[2]);
 
-  const gapAfter = (q[1] === 0 && q[0] > 0) || (q[2] === 0 && (q[0] > 0 || q[1] > 0));
-  const isNew = lyQty === 0 && cur > 0 && !gapAfter;
-
   const low = q.filter((x) => x > 0 && best > 0 && x < best * LOWF).length;
 
   const drop = lyQty > 0 ? Math.round(((avg - lyQty) / lyQty) * 100) : avg > 0 ? 100 : 0;
@@ -56,7 +53,6 @@ export function statusOf(lyQty: number, q: [number, number, number]): StatusResu
 
   if (cur === 0 && lyQty === 0) { label = 'DORMANT · NO BUSINESS'; kind = 'dormant'; }
   else if (cur === 0) { label = 'NO ORDER · 3 MONTHS'; kind = 'red'; }
-  else if (isNew) { label = 'NEW · RECENTLY STARTED'; kind = 'fresh'; }
   else if (zeros >= 2) { label = 'DOWN · ' + zeros + ' MONTHS NIL'; kind = 'red'; }
   else if (drop <= -RED) { label = 'DOWN ' + Math.abs(drop) + '%'; kind = 'red'; }
   else if (zeros === 1) { label = 'WATCH · 1 MONTH NIL'; kind = 'amber'; }
@@ -68,8 +64,9 @@ export function statusOf(lyQty: number, q: [number, number, number]): StatusResu
   return { label, kind, gap, cur3: cur, avg };
 }
 
-/** KIND_RANK from Code.gs — list sort order: red -> amber -> fresh -> dormant -> green */
-export const KIND_RANK: Record<StatusKind, number> = { red: 0, amber: 1, fresh: 2, dormant: 3, green: 4 };
+/** KIND_RANK from Code.gs — list sort order: red -> amber -> dormant -> green.
+ * No NEW status any more (removed on purpose; differs from Code.gs): a party new last year simply gets its sale status. */
+export const KIND_RANK: Record<StatusKind, number> = { red: 0, amber: 1, dormant: 2, green: 3 };
 
 /**
  * kindOf() — colour from status TEXT. Order trap: check WATCH/UNEVEN before DOWN,
@@ -79,7 +76,6 @@ export function kindOf(text: string): StatusKind {
   const t = String(text || '').toUpperCase();
   if (t.indexOf('WATCH') >= 0 || t.indexOf('UNEVEN') >= 0) return 'amber';
   if (t.indexOf('NO ORDER') >= 0 || t.indexOf('DOWN') >= 0) return 'red';
-  if (t.indexOf('NEW') >= 0) return 'fresh';
   if (t.indexOf('DORMANT') >= 0) return 'dormant';
   return 'green';
 }
@@ -88,7 +84,6 @@ export function kindOf(text: string): StatusKind {
 export const KIND_COLORS: Record<StatusKind, { fg: string; bg: string; label: string }> = {
   red: { fg: '#b3261e', bg: '#fdecea', label: 'Red' },
   amber: { fg: '#b26a00', bg: '#fdeacf', label: 'Amber' },
-  fresh: { fg: '#0b57d0', bg: '#e6effd', label: 'New' },
   dormant: { fg: '#4a5768', bg: '#eef2f7', label: 'Dormant' },
   green: { fg: '#0f6b43', bg: '#e3f5ea', label: 'Green' },
 };

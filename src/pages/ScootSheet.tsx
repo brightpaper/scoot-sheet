@@ -37,7 +37,7 @@ const inr = (v: number) => fmtINR(v || 0);
 const PAGE = 30;
 
 const kindColor = (t: Theme, k: StatusKind) => ({
-  red: t.palette.error.main, amber: t.palette.warning.main, fresh: t.palette.info.main,
+  red: t.palette.error.main, amber: t.palette.warning.main,
   dormant: t.palette.grey[500], green: t.palette.success.main,
 }[k]);
 
@@ -69,7 +69,7 @@ export default function ScootSheet() {
   const [shown, setShown] = useState(PAGE);
   // ?status=<group> comes from the Dashboard "Party status" chart; ?kind=<kind> from the cards
   const group = (params.get('status') || '') as StatusGroup | '';
-  const KINDS: StatusKind[] = ['red', 'amber', 'fresh', 'dormant', 'green'];
+  const KINDS: StatusKind[] = ['red', 'amber', 'dormant', 'green'];
   const kind = (KINDS as string[]).includes(params.get('kind') || '') ? (params.get('kind') as StatusKind) : '';
   // ?list=dnd: the Company Master "Do Not Deal" parties instead of the ones we deal with
   // ?list=inactive: the approved parties the CRM marked Non Active

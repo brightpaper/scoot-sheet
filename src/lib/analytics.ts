@@ -18,7 +18,6 @@ export const STATUS_GROUPS = [
   { key: 'watch1', label: 'WATCH · 1 MONTH NIL', kind: 'amber' },
   { key: 'watchPct', label: 'WATCH · DOWN 15–40%', kind: 'amber' },
   { key: 'uneven', label: 'UNEVEN · MONTH LOW', kind: 'amber' },
-  { key: 'new', label: 'NEW · RECENTLY STARTED', kind: 'fresh' },
   { key: 'dormant', label: 'DORMANT', kind: 'dormant' },
   { key: 'up', label: 'UP', kind: 'green' },
   { key: 'steady', label: 'STEADY', kind: 'green' },
@@ -33,7 +32,6 @@ export function statusGroup(label: string): StatusGroup {
   if (t.startsWith('WATCH · 1')) return 'watch1';
   if (t.startsWith('WATCH')) return 'watchPct';
   if (t.startsWith('UNEVEN')) return 'uneven';
-  if (t.startsWith('NEW')) return 'new';
   if (t.startsWith('DORMANT')) return 'dormant';
   if (t.startsWith('UP')) return 'up';
   return 'steady';
@@ -249,7 +247,7 @@ export function buildModel(data: ApiData, refMonth: number): Model {
     });
   }
 
-  // listData_() order: red -> amber -> fresh -> dormant -> green, biggest gap first
+  // listData_() order: red -> amber -> dormant -> green, biggest gap first
   rows.sort((a, b) => a.status.rank - b.status.rank || b.gapKg - a.gapKg || a.name.localeCompare(b.name));
 
   return {

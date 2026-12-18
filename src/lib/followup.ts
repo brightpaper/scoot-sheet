@@ -48,7 +48,7 @@ export interface FollowUpInput {
   companies: string[]; // CFG.COMPANIES
 }
 
-export type Priority = 'DORMANT' | 'CRITICAL' | 'NEW' | 'HIGH' | 'MEDIUM' | 'HEALTHY';
+export type Priority = 'DORMANT' | 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'HEALTHY';
 
 export function followUp(x: FollowUpInput) {
   const [m1Label, m2Label, m3Label] = x.mLabels;
@@ -73,9 +73,6 @@ export function followUp(x: FollowUpInput) {
   ];
   const zeroMonths = months.filter((m) => m.qty === 0).map((m) => m.label);
 
-  const gapAfter = (m2Qty === 0 && m1Qty > 0) || (m3Qty === 0 && (m1Qty > 0 || m2Qty > 0));
-  const isNew = lyQty === 0 && lyAmt === 0 && cur3Qty > 0 && !gapAfter;
-
   const bestMon = Math.max(m1Qty, m2Qty, m3Qty);
   const lowCut = bestMon * (LOW_PCT / 100);
   const lowMonths = months.filter((m) => m.qty > 0 && bestMon > 0 && m.qty < lowCut).map((m) => m.label);
@@ -89,8 +86,6 @@ export function followUp(x: FollowUpInput) {
     priority = 'DORMANT'; priReason = 'No business last year or this year';
   } else if (cur3Qty === 0) {
     priority = 'CRITICAL'; priReason = 'No KG billed in 3 months';
-  } else if (isNew) {
-    priority = 'NEW'; priReason = 'Recently started buying from us';
   } else if (missedList.length && bigDrop) {
     priority = 'HIGH';
     priReason = missedList.length + ' items stopped + average down ' + pctTxt(dropPct!) + ' (KG)';
@@ -117,11 +112,6 @@ export function followUp(x: FollowUpInput) {
       m3Label + '. Check whether the party has moved to another supplier.');
   } else if (zeroMonths.length) {
     reasons.push('No billing at all in ' + zeroMonths.join(' and ') + '.');
-  }
-  if (isNew) {
-    reasons.push('This is a newly started account — nothing was purchased in ' +
-      lyLabel + ' last year. Now is the right time to build the relationship: keep ' +
-      'rate, quality and delivery tight so the next order is secured.');
   }
   if (lowMonths.length) {
     reasons.push('Order in ' + lowMonths.join(' and ') + ' was far below the ' +
