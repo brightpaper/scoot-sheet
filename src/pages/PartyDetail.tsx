@@ -150,10 +150,9 @@ export default function PartyDetail() {
       { title: 'Close with', points: [g.close] },
       { title: 'Keep in mind', points: g.avoid },
     ].filter((p) => p.points.length) : [];
-    // the note keeps the numbers block from the old sheet, then the call guide
-    const head = fu.copyText.split('\nWhy follow up:')[0];
+    // the note is exactly what the card shows: party, headline, the call guide
     const copyText = g
-      ? head + '\n' + g.mood + '\n\n' + parts.map((p) => `${p.title}:\n` + p.points.map((t) => `  - ${t}`).join('\n')).join('\n\n')
+      ? `${row.name} (${row.code})\n${g.mood}\n\n` + parts.map((p) => `${p.title}:\n` + p.points.map((t) => `  - ${t}`).join('\n')).join('\n\n')
       : fu.copyText;
     return { mood: g?.mood ?? '', parts, copyText };
   }, [fu, row, bills, model, refMonth, data]);
