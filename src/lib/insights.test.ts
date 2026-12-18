@@ -17,7 +17,7 @@ describe('Why follow up: call guide', () => {
   it('without a caller name the greeting still reads well, and SJAE is spelt out', () => {
     const bills = monthly(2026, 3, 9, 'FBB 350 GSM TNPL', 1000);
     const g = callGuide({ ...base, caller: '', company: 'SJAE', bills, refMonth: mk(2026, 11), dataEnd: mk(2026, 10) });
-    expect(g.open).toMatch(/^"Namaste Ashutosh ji, Shri Jay Ambe se bol raha hoon\./);
+    expect(g.open).toMatch(/^"Namaste Ashutosh ji, Shri Jay Ambe Enterprises se bol raha hoon\./);
   });
 
   it('a steady year with one empty month is a gentle check-in, greeting the owner by name', () => {

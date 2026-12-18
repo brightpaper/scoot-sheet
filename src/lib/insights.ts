@@ -82,7 +82,7 @@ function group(bills: InsightBill[], keyOf: (b: InsightBill) => string) {
 export function callGuide(x: InsightInput): CallGuide {
   const who = greetName(x.owner);
   const me = x.caller ? title(x.caller) : '';
-  const co = /^sjae$/i.test(x.company || '') ? 'Shri Jay Ambe' : x.company || 'Bright Paper';
+  const co = /^sjae$/i.test(x.company || '') ? 'Shri Jay Ambe Enterprises' : x.company || 'Bright Paper';
   const hello = me ? `"Namaste ${who}, main ${me}, ${co} se bol raha hoon.` : `"Namaste ${who}, ${co} se bol raha hoon.`;
   const bills = x.bills.filter((b) => b.date && (b.qty || b.amt));
   const thisMon = MON(x.refMonth);
