@@ -18,6 +18,7 @@ export const STATUS_GROUPS = [
   { key: 'watch1', label: 'WATCH · 1 MONTH NIL', kind: 'amber' },
   { key: 'watchPct', label: 'WATCH · DOWN 15–40%', kind: 'amber' },
   { key: 'uneven', label: 'UNEVEN · MONTH LOW', kind: 'amber' },
+  // NEW (switched off): { key: 'new', label: 'NEW · RECENTLY STARTED', kind: 'fresh' },
   { key: 'dormant', label: 'DORMANT', kind: 'dormant' },
   { key: 'up', label: 'UP', kind: 'green' },
   { key: 'steady', label: 'STEADY', kind: 'green' },
@@ -32,6 +33,7 @@ export function statusGroup(label: string): StatusGroup {
   if (t.startsWith('WATCH · 1')) return 'watch1';
   if (t.startsWith('WATCH')) return 'watchPct';
   if (t.startsWith('UNEVEN')) return 'uneven';
+  // NEW (switched off): if (t.startsWith('NEW')) return 'new';
   if (t.startsWith('DORMANT')) return 'dormant';
   if (t.startsWith('UP')) return 'up';
   return 'steady';

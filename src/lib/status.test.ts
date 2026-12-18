@@ -6,6 +6,7 @@ const CASES: [number, [number, number, number], string, string][] = [
   [0, [0, 0, 0], 'DORMANT · NO BUSINESS', 'dormant'],
   [11958, [0, 0, 0], 'NO ORDER · 3 MONTHS', 'red'],
   [0, [0, 0, 11751], 'DOWN · 2 MONTHS NIL', 'red'], // no NEW status any more
+  // NEW (switched off): [0, [0, 0, 11751], 'NEW · RECENTLY STARTED', 'fresh'],
   [11958, [0, 0, 3738], 'DOWN · 2 MONTHS NIL', 'red'],
   [0, [5000, 0, 3000], 'WATCH · 1 MONTH NIL', 'amber'],
   [10000, [2000, 2000, 2000], 'DOWN 80%', 'red'],

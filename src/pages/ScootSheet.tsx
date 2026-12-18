@@ -70,6 +70,7 @@ export default function ScootSheet() {
   // ?status=<group> comes from the Dashboard "Party status" chart; ?kind=<kind> from the cards
   const group = (params.get('status') || '') as StatusGroup | '';
   const KINDS: StatusKind[] = ['red', 'amber', 'dormant', 'green'];
+  // NEW (switched off): const KINDS: StatusKind[] = ['red', 'amber', 'fresh', 'dormant', 'green'];
   const kind = (KINDS as string[]).includes(params.get('kind') || '') ? (params.get('kind') as StatusKind) : '';
   // ?list=dnd: the Company Master "Do Not Deal" parties instead of the ones we deal with
   // ?list=inactive: the approved parties the CRM marked Non Active
