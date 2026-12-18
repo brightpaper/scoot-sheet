@@ -139,7 +139,8 @@ export default function PartyDetail() {
     if (!fu || !row) return null;
     const g = bills && model ? callGuide({
       bills, refMonth, cyFyStart: model.cyFyStart, lyFyStart: model.lyFyStart, dataEnd: model.maxMonth,
-      owner: row.owner, caller: row.coordinator, company: data?.company.name,
+      // who is calling: the party's Marketing Executive, else the signed-in one (owners: no name)
+      owner: row.owner, caller: row.coordinator || (data && !data.user.owner ? data.user.name : ''), company: data?.company.name,
     }) : null;
     const parts = g ? [
       { title: 'Why this call', points: g.why },
@@ -155,7 +156,7 @@ export default function PartyDetail() {
       ? head + '\n' + g.mood + '\n\n' + parts.map((p) => `${p.title}:\n` + p.points.map((t) => `  - ${t}`).join('\n')).join('\n\n')
       : fu.copyText;
     return { mood: g?.mood ?? '', parts, copyText };
-  }, [fu, row, bills, model, refMonth, data?.company.name]);
+  }, [fu, row, bills, model, refMonth, data]);
 
   const copy = async (text: string, what: string) => {
     try {

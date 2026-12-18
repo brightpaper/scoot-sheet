@@ -14,27 +14,33 @@ describe('Why follow up: call guide', () => {
     expect(specOf('FBB 350 GSM TNPL AURA')).toBe('FBB 350 GSM');
   });
 
+  it('without a caller name the greeting still reads well, and SJAE is spelt out', () => {
+    const bills = monthly(2026, 3, 9, 'FBB 350 GSM TNPL', 1000);
+    const g = callGuide({ ...base, caller: '', company: 'SJAE', bills, refMonth: mk(2026, 11), dataEnd: mk(2026, 10) });
+    expect(g.open).toMatch(/^"Namaste Ashutosh ji, Shri Jay Ambe se bol raha hoon\./);
+  });
+
   it('a steady year with one empty month is a gentle check-in, greeting the owner by name', () => {
     const bills = [...monthly(2025, 3, 11, 'FBB 350 GSM TNPL', 1000), ...monthly(2026, 3, 9, 'FBB 350 GSM TNPL', 1000)];
     const g = callGuide({ ...base, bills, refMonth: mk(2026, 11), dataEnd: mk(2026, 10) });
-    expect(g.mood).toBe('Gentle check-in — no order in Nov');
-    expect(g.open).toContain('"Namaste Ashutosh ji, Suresh from Bright Paper.');
-    expect(g.close).toContain('your Dec material (around 1 MT) ready');
+    expect(g.mood).toBe('Halki si check-in call — Nov mein order nahi aaya');
+    expect(g.open).toContain('"Namaste Ashutosh ji, main Suresh, Bright Paper se bol raha hoon.');
+    expect(g.close).toContain('Dec ka maal (lagbhag 1 MT) ready');
   });
 
   it('never tells the party about our rate; a rate rise is an internal note only', () => {
     const bills = [...monthly(2025, 3, 5, 'CP 16 BF 120 GSM VARUDI', 2000, 30), ...monthly(2026, 3, 5, 'CP 16 BF 120 GSM VARUDI', 1000, 34)];
     const g = callGuide({ ...base, bills, refMonth: mk(2026, 6), dataEnd: mk(2026, 5) });
-    expect(g.mood).toBe('Win back the share — they are buying less');
+    expect(g.mood).toBe('Apna share wapas lo — party kam le rahi hai');
     const spoken = [g.open, g.close, ...g.ask, ...g.talk].join(' ');
     expect(spoken).not.toMatch(/rate/i);
-    expect(g.avoid.join(' ')).toContain('Internal: our rate on CP 16 BF 120 GSM is 13% higher');
+    expect(g.avoid.join(' ')).toContain('Andar ki baat: CP 16 BF 120 GSM pe hamara rate pichhle saal se 13% zyada');
   });
 
   it('three empty months is a reconnect call', () => {
     const bills = monthly(2025, 3, 11, 'DB 200 GSM X', 800);
     const g = callGuide({ ...base, bills, refMonth: mk(2026, 11), dataEnd: mk(2026, 10) });
-    expect(g.mood).toBe('Reconnect — they have gone quiet');
-    expect(all(g)).toContain('No order since 10/12/2025');
+    expect(g.mood).toBe('Reconnect — party chup ho gayi hai');
+    expect(all(g)).toContain('10/12/2025 ke baad koi order nahi aaya');
   });
 });
