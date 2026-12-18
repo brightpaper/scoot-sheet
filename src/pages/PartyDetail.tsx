@@ -33,7 +33,7 @@ import { useData } from '../data/DataContext';
 import { fyLabel, growthPct, parseISO } from '../lib/analytics';
 import { fetchBills, type ApiBill } from '../lib/api';
 import { cleanMobile, followUp, mobileList } from '../lib/followup';
-import { whyFollowUp } from '../lib/insights';
+import { callGuide } from '../lib/insights';
 import { MONTHS_SHORT, fmtDate, fmtDateTime, fmtINR, fmtINRShort, fmtKg, fmtMT, mkLabel, mkMonth } from '../lib/format';
 
 function Info({ label, value }: { label: string; value: React.ReactNode }) {
@@ -134,25 +134,28 @@ export default function PartyDetail() {
     });
   }, [row, refMonth, companyId]);
 
-  // "Why follow up" in plain words from the bills: Situation / Possible reason / On the call / Offer
+  // "Why follow up" as a call guide from the bills: why call, open, talk, ask, keep in mind, close
   const why = useMemo(() => {
-    if (!fu) return null;
-    const w = bills && model ? whyFollowUp({
+    if (!fu || !row) return null;
+    const g = bills && model ? callGuide({
       bills, refMonth, cyFyStart: model.cyFyStart, lyFyStart: model.lyFyStart, dataEnd: model.maxMonth,
+      owner: row.owner, caller: row.coordinator, company: data?.company.name,
     }) : null;
-    const parts = w ? [
-      { title: 'Situation', points: w.situation },
-      { title: 'Possible reason', points: w.reason },
-      { title: 'On the call', points: w.onCall },
-      { title: 'Offer', points: w.offer },
+    const parts = g ? [
+      { title: 'Why this call', points: g.why },
+      { title: 'Open with', points: [g.open] },
+      { title: 'Talk about', points: g.talk },
+      { title: 'Ask', points: g.ask },
+      { title: 'Close with', points: [g.close] },
+      { title: 'Keep in mind', points: g.avoid },
     ].filter((p) => p.points.length) : [];
-    // the note keeps the numbers block from the old sheet, then the four parts
+    // the note keeps the numbers block from the old sheet, then the call guide
     const head = fu.copyText.split('\nWhy follow up:')[0];
-    const copyText = parts.length
-      ? head + '\n' + parts.map((p) => `${p.title}:\n` + p.points.map((t) => `  - ${t}`).join('\n')).join('\n\n')
+    const copyText = g
+      ? head + '\n' + g.mood + '\n\n' + parts.map((p) => `${p.title}:\n` + p.points.map((t) => `  - ${t}`).join('\n')).join('\n\n')
       : fu.copyText;
-    return { parts, copyText };
-  }, [fu, bills, model, refMonth]);
+    return { mood: g?.mood ?? '', parts, copyText };
+  }, [fu, row, bills, model, refMonth, data?.company.name]);
 
   const copy = async (text: string, what: string) => {
     try {
@@ -256,13 +259,17 @@ export default function PartyDetail() {
               </Stack>
               <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: 'center', mt: 1, flexWrap: 'wrap' }}>
                 <Chip size="small" label={fu.priority} color={PRIORITY_COLOR[fu.priority]} sx={{ fontWeight: 700 }} />
-                <Typography variant="body2" color="text.secondary">{fu.priReason}</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 700 }}>{why!.mood || fu.priReason}</Typography>
               </Stack>
               {why!.parts.length ? why!.parts.map((p) => (
                 <Box key={p.title} sx={{ mt: 1.5 }}>
                   <Typography variant="subtitle2">{p.title}</Typography>
                   <Box component="ul" sx={{ pl: 2.5, my: 0.5, '& li': { mb: 0.5 } }}>
-                    {p.points.map((t) => <Typography component="li" variant="body2" key={t}>{t}</Typography>)}
+                    {p.points.map((t) => (
+                      <Typography component="li" variant="body2" key={t}
+                        // spoken lines (in quotes) stand out so they can be read out on the call
+                        sx={t.startsWith('"') ? { fontStyle: 'italic', color: 'primary.main' } : undefined}>{t}</Typography>
+                    ))}
                   </Box>
                 </Box>
               )) : (
