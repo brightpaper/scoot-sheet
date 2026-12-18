@@ -33,7 +33,7 @@ import { useData } from '../data/DataContext';
 import { fyLabel, growthPct, parseISO } from '../lib/analytics';
 import { fetchBills, type ApiBill } from '../lib/api';
 import { cleanMobile, followUp, mobileList } from '../lib/followup';
-import { followUpExtra } from '../lib/insights';
+import { whyFollowUp } from '../lib/insights';
 import { MONTHS_SHORT, fmtDate, fmtDateTime, fmtINR, fmtINRShort, fmtKg, fmtMT, mkLabel, mkMonth } from '../lib/format';
 
 function Info({ label, value }: { label: string; value: React.ReactNode }) {
@@ -134,26 +134,25 @@ export default function PartyDetail() {
     });
   }, [row, refMonth, companyId]);
 
-  // points from the bills (same months LY vs CY, quarter, specs, rate, rhythm, coming month)
-  const extra = useMemo(() => (bills && model ? followUpExtra({
-    bills, refMonth, cyFyStart: model.cyFyStart, lyFyStart: model.lyFyStart, dataEnd: model.maxMonth,
-  }) : null), [bills, model, refMonth]);
+  // "Why follow up" in plain words from the bills: Situation / Possible reason / On the call / Offer
   const why = useMemo(() => {
     if (!fu) return null;
-    const reasons = [...fu.reasons, ...(extra?.reasons ?? [])];
-    // the general questions, minus ones the bill points already ask better
-    const general = fu.asks.filter((q) => {
-      if (extra?.askedNext && /requirement for the coming month/i.test(q)) return false;
-      if (extra?.askedRate && /rate competitive/i.test(q)) return false;
-      if (extra?.moved.some((m) => q.includes(m))) return false; // a trial of an item they still buy from another mill
-      return true;
-    });
-    const asks = [...(extra?.asks ?? []), ...general];
-    const copyText = fu.copyText
-      .replace('\n\nAsk the party:', (extra?.reasons ?? []).map((r) => `\n  - ${r}`).join('') + '\n\nAsk the party:')
-      .replace(/Ask the party:[\s\S]*$/, 'Ask the party:' + asks.map((a) => `\n  - ${a}`).join(''));
-    return { reasons, asks, copyText };
-  }, [fu, extra]);
+    const w = bills && model ? whyFollowUp({
+      bills, refMonth, cyFyStart: model.cyFyStart, lyFyStart: model.lyFyStart, dataEnd: model.maxMonth,
+    }) : null;
+    const parts = w ? [
+      { title: 'Situation', points: w.situation },
+      { title: 'Possible reason', points: w.reason },
+      { title: 'On the call', points: w.onCall },
+      { title: 'Offer', points: w.offer },
+    ].filter((p) => p.points.length) : [];
+    // the note keeps the numbers block from the old sheet, then the four parts
+    const head = fu.copyText.split('\nWhy follow up:')[0];
+    const copyText = parts.length
+      ? head + '\n' + parts.map((p) => `${p.title}:\n` + p.points.map((t) => `  - ${t}`).join('\n')).join('\n\n')
+      : fu.copyText;
+    return { parts, copyText };
+  }, [fu, bills, model, refMonth]);
 
   const copy = async (text: string, what: string) => {
     try {
@@ -259,13 +258,16 @@ export default function PartyDetail() {
                 <Chip size="small" label={fu.priority} color={PRIORITY_COLOR[fu.priority]} sx={{ fontWeight: 700 }} />
                 <Typography variant="body2" color="text.secondary">{fu.priReason}</Typography>
               </Stack>
-              <Box component="ul" sx={{ pl: 2.5, my: 1.5, '& li': { mb: 0.75 } }}>
-                {why!.reasons.map((r) => <Typography component="li" variant="body2" key={r}>{r}</Typography>)}
-              </Box>
-              <Typography variant="subtitle2" sx={{ mt: 1 }}>Ask the party</Typography>
-              <Box component="ul" sx={{ pl: 2.5, my: 1, '& li': { mb: 0.5 } }}>
-                {why!.asks.map((a) => <Typography component="li" variant="body2" key={a}>{a}</Typography>)}
-              </Box>
+              {why!.parts.length ? why!.parts.map((p) => (
+                <Box key={p.title} sx={{ mt: 1.5 }}>
+                  <Typography variant="subtitle2">{p.title}</Typography>
+                  <Box component="ul" sx={{ pl: 2.5, my: 0.5, '& li': { mb: 0.5 } }}>
+                    {p.points.map((t) => <Typography component="li" variant="body2" key={t}>{t}</Typography>)}
+                  </Box>
+                </Box>
+              )) : (
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>{billErr ? 'Bills could not be loaded.' : 'Reading the bills…'}</Typography>
+              )}
             </CardContent>
           </Card>
         </Grid>
