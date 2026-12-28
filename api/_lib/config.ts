@@ -58,6 +58,7 @@ export const COMPANIES: CompanyServerConfig[] = [
         // Sales Co-ordinators: names as the Company Master "Sales Cor" column writes them
         'salesco03@brightpaper.co.in': 'SALESCO1',
         'salesco04@brightpaper.co.in': 'SALESCO2',
+        'salesco05@brightpaper.co.in': 'DEV',
       },
     },
     // owners' "who made this call" list: Sales Co-ordinators first, then Marketing Executives
@@ -80,6 +81,7 @@ export const COMPANIES: CompanyServerConfig[] = [
         // Sales Co-ordinators: names as the Company Master "Sales Cor" column writes them
         'salesco03@brightpaper.co.in': 'SALESCO1',
         'salesco04@brightpaper.co.in': 'SALESCO2',
+        'salesco05@brightpaper.co.in': 'DEV',
       },
     },
     salesmen: ['SALESCO1', 'SALESCO2', 'DEV', 'SURESH', 'LOKESH', 'RAMESH', 'NARENDRA', 'HARSH'],
