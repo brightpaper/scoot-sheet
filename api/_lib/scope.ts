@@ -12,6 +12,16 @@ function coordinatorMap(d: CompanyData) {
   return (code: string, name: string) => byCode.get(code) || byName.get(nameKey(name)) || '';
 }
 
+/**
+ * Who logs a call for this party: its Sales Co-ordinator; a party with no Sales Co-ordinator
+ * is called by its Marketing Executive. Returns the name the call goes under, or '' when this
+ * user may only look (a Marketing Executive whose party has a Sales Co-ordinator).
+ */
+export function callerFor(u: WebUser, p: Party): string {
+  if (p.salesCor) return u.scope.includes(p.salesCor) ? p.salesCor : '';
+  return u.scope.includes(p.coordinator) ? p.coordinator : '';
+}
+
 export interface Scoped {
   codes: Set<string>;
   names: Set<string>; // nameKey of allowed parties (CALL LOG matches by name)
@@ -21,8 +31,9 @@ export interface Scoped {
 }
 
 /**
- * allowedRows_() equivalent: owners see everything; a sales co-ordinator sees only the
- * parties assigned (Code sheet SalesP) to a name in their scope. Enforced on the server only.
+ * allowedRows_() equivalent: owners see everything; anyone else sees a party when a name in
+ * their scope is its Marketing Executive ("Sales Exe") or its Sales Co-ordinator ("Sales Cor").
+ * Enforced on the server only.
  */
 export function scopeFor(u: WebUser, d: CompanyData): Scoped {
   const coord = coordinatorMap(d);
@@ -37,7 +48,8 @@ export function scopeFor(u: WebUser, d: CompanyData): Scoped {
   for (const code of all) {
     const name = master.get(code)?.name || lastName.get(code) || code;
     const who = d.fromMaster ? master.get(code)?.coordinator ?? '' : coord(code, name);
-    if (u.owner || (who && u.scope.includes(who))) {
+    const cor = master.get(code)?.salesCor ?? '';
+    if (u.owner || (who && u.scope.includes(who)) || (cor && u.scope.includes(cor))) {
       codes.add(code);
       names.add(nameKey(name));
       if (lastName.has(code)) names.add(nameKey(lastName.get(code)));

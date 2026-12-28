@@ -65,7 +65,8 @@ export interface ScootRow {
   area: string;
   mobile: string;
   gst: string;
-  coordinator: string; // Sales Co-ordinator
+  coordinator: string; // Marketing Executive
+  salesCor: string; // Sales Co-ordinator: makes the calls (blank = the Marketing Executive does)
   doNotDeal: boolean; // Status "Do Not Deal" (Company Master / Do Not Deal tab)
   markedDormant: boolean; // Status "Dormant", set by hand
   nonActive: boolean; // Status "Non Active": approved, but switched off by the CRM
@@ -220,6 +221,7 @@ export function buildModel(data: ApiData, refMonth: number): Model {
       mobile: p.mobile,
       gst: p.gst,
       coordinator: p.coordinator,
+      salesCor: p.salesCor || '',
       doNotDeal,
       markedDormant: !!p.markedDormant,
       nonActive: !!p.nonActive && !p.doNotDeal,
@@ -284,4 +286,13 @@ export function monthlyTotals(model: Model, codes: Iterable<string>, fyStartKey:
 export function growthPct(cur: number, prev: number): number | null {
   if (!prev) return null;
   return ((cur - prev) / prev) * 100;
+}
+
+/**
+ * Who logs a call for this party (same rule as callerFor in api/_lib/scope.ts): its Sales
+ * Co-ordinator; with none, its Marketing Executive. '' = this user may only look.
+ */
+export function callerOf(user: { owner: boolean; scope: string[] }, r: Pick<ScootRow, 'coordinator' | 'salesCor'>): string {
+  if (r.salesCor) return user.scope.includes(r.salesCor) ? r.salesCor : '';
+  return user.scope.includes(r.coordinator) ? r.coordinator : '';
 }

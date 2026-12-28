@@ -25,7 +25,7 @@ import PartyCard from '../components/PartyCard';
 import KindCards from '../components/KindCards';
 import PartyStatusSelect from '../components/PartyStatusSelect';
 import { useData } from '../data/DataContext';
-import { STATUS_GROUPS, type ScootRow, type StatusGroup } from '../lib/analytics';
+import { STATUS_GROUPS, callerOf, type ScootRow, type StatusGroup } from '../lib/analytics';
 import type { StatusKind } from '../lib/status';
 import type { PartyStatus } from '../lib/analytics';
 import type { Theme } from '@mui/material/styles';
@@ -60,6 +60,8 @@ function StatusPill({ status }: { status: PartyStatus }) {
 export default function ScootSheet() {
   const { model, data, filteredRows: dealRows, dndRows, inactiveRows, refMonth, companyId } = useData();
   const owner = !!data?.user.owner;
+  // the Sales Co-ordinator logs calls; a Marketing Executive whose party has one only looks
+  const canCall = (r: ScootRow) => owner || (!!data && !!callerOf(data.user, r));
   const t = useTheme();
   const phone = !useMediaQuery(t.breakpoints.up('md'));
   const [params, setParams] = useSearchParams();
@@ -135,7 +137,7 @@ export default function ScootSheet() {
       },
       {
         field: 'actions', headerName: 'Call', width: 60, align: 'center', headerAlign: 'center', sortable: false, filterable: false, disableExport: true,
-        renderCell: (p) => (
+        renderCell: (p) => canCall(p.row) && (
           <Tooltip title="Log call">
             <IconButton size="small" aria-label="Log call" color="primary" onClick={(e) => { e.stopPropagation(); setCallFor(p.row); }}>
               <AddIcCallOutlined fontSize="small" />
@@ -144,6 +146,7 @@ export default function ScootSheet() {
         ),
       },
       { field: 'coordinator', headerName: 'Marketing Executive', width: 150 },
+      { field: 'salesCor', headerName: 'Sales Co-ordinator', width: 150 },
       {
         // % change vs the same month last year; meaningless when last year was zero, so blank there
         field: 'dropPct', headerName: 'Change vs LY', type: 'number', width: 120,
@@ -227,7 +230,7 @@ export default function ScootSheet() {
       {phone ? (
         <Stack spacing={1.5}>
           {rows.slice(0, shown).map((r) => (
-            <PartyCard key={r.code} row={r} refMonth={refMonth} onOpen={() => open(r.code)} onCall={() => setCallFor(r)} />
+            <PartyCard key={r.code} row={r} refMonth={refMonth} onOpen={() => open(r.code)} onCall={canCall(r) ? () => setCallFor(r) : undefined} />
           ))}
           {!rows.length && <Typography color="text.secondary" sx={{ py: 4, textAlign: 'center' }}>No parties match.</Typography>}
           {shown < rows.length && (
@@ -254,7 +257,7 @@ export default function ScootSheet() {
                   columnVisibilityModel: {
                     // keep the first view short; everything else is one click away under "Columns"
                     // same first view as the old Apps Script list: LY month, 3 months, status, gap
-                    coordinator: false, avg3Qty: false, dropPct: false, missed: false, lastCall: false,
+                    coordinator: false, salesCor: false, avg3Qty: false, dropPct: false, missed: false, lastCall: false,
                     missedList: false, lyItemsList: false, cyItemsList: false, callsThisMonth: false,
                     cyFytdQty: false, cyFytdAmt: false, code: false, mobile: false, gst: false, lastOrderDate: false,
                   },

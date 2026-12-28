@@ -17,11 +17,13 @@ import PendingEnquiries, { EnquiryFields, enquiryComplete, useIndent } from './I
 import CallHistory from './CallHistory';
 import { REMIND_BEFORE_MIN, prepareReminders } from './CallReminder';
 import { mobileList } from '../lib/followup';
+import { callerOf } from '../lib/analytics';
 
 /**
  * Call form — same fields and rules as the Apps Script dialog (submitCallLog):
  * outcome required, 10-digit contact number, optional next-call date.
- * A marketing executive always logs under their own name; the server enforces it.
+ * The call goes under the party's Sales Co-ordinator (its Marketing Executive when it has none);
+ * owners pick the name. The server enforces it.
  */
 export default function LogCallDialog({ party, open, onClose, onSaved }: { party: ScootRow | null; open: boolean; onClose: () => void; onSaved?: (msg: string) => void }) {
   const { data, companyId, addLocalCall } = useData();
@@ -52,7 +54,7 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
     setEnq((e) => ({
       firm: e.firm || opts.firm,
       required: e.required,
-      salesPerson: opts.salesPerson || e.salesPerson || pick(opts.salesPeople, salesman),
+      salesPerson: opts.salesPerson || e.salesPerson || pick(opts.salesPeople, party.coordinator) || pick(opts.salesPeople, salesman),
       mode: e.mode || 'Through Call',
       location: e.location || pick(opts.locations, party.city || ''),
       doer: e.doer || pick(opts.doers, localStorage.getItem('indentDoer') || ''),
@@ -62,11 +64,11 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
 
   useEffect(() => {
     if (open && party && data) {
-      // owner: the party's Marketing Executive, else whoever called this party last, else the last one picked here
+      // owner: the party's Sales Co-ordinator, else its Marketing Executive, else whoever called it last, else the last one picked here
       const known = (s?: string) => (s && data.salesmen.includes(s) ? s : '');
       setSalesman(owner
-        ? known(party.coordinator) || known(party.calls.find((c) => known(c.coordinator))?.coordinator) || known(localStorage.getItem('salesman') || '')
-        : data.user.name);
+        ? known(party.salesCor) || known(party.coordinator) || known(party.calls.find((c) => known(c.coordinator))?.coordinator) || known(localStorage.getItem('salesman') || '')
+        : callerOf(data.user, party) || data.user.name);
       setOutcome('');
       setRemark('');
       // Like Code.gs: the newest non-empty contact / number from this party's calls,
@@ -132,14 +134,14 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
           <CallHistory calls={party.calls} max={3} />
           {pendingCount > 0 && <PendingEnquiries company={companyId} code={party.code} indent={indent} onSaved={onSaved} card={false} />}
           {owner ? (
-            <TextField select label="Marketing Executive" value={salesman} onChange={(e) => setSalesman(e.target.value)} required
-              error={!salesman} helperText={salesman ? undefined : 'Pick who made this call — this party has no Marketing Executive in the Company Master'}>
+            <TextField select label="Called by" value={salesman} onChange={(e) => setSalesman(e.target.value)} required
+              error={!salesman} helperText={salesman ? undefined : 'Pick who made this call — this party has no Sales Co-ordinator or Marketing Executive in the Company Master'}>
               {data.salesmen.map((c) => (
                 <MenuItem key={c} value={c}>{c}</MenuItem>
               ))}
             </TextField>
           ) : (
-            <TextField label="Marketing Executive" value={data.user.name} disabled helperText="Calls are always logged under your own name." />
+            <TextField label="Called by" value={salesman} disabled helperText={party.salesCor ? 'Calls for this party are logged under its Sales Co-ordinator.' : 'This party has no Sales Co-ordinator, so the call goes under its Marketing Executive.'} />
           )}
           <TextField select label="Outcome" value={outcome} onChange={(e) => setOutcome(e.target.value)} required>
             {data.outcomes.map((o) => (
@@ -188,7 +190,7 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
       <DialogActions sx={{ px: 3, pb: 2 }}>
         {!busy && (!outcome || !salesman || !phoneOk || (won && !enqDone && !enquiryComplete(enq))) && (
           <Typography variant="caption" color="text.secondary" sx={{ mr: 'auto' }}>
-            Fill {[!salesman && 'Marketing Executive', !outcome && 'Outcome', !phoneOk && 'a 10-digit number',
+            Fill {[!salesman && 'Called by', !outcome && 'Outcome', !phoneOk && 'a 10-digit number',
               won && !enqDone && !enquiryComplete(enq) && 'the enquiry'].filter(Boolean).join(', ')} to save
           </Typography>
         )}

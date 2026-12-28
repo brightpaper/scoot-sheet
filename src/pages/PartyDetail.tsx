@@ -30,7 +30,7 @@ import LogCallDialog from '../components/LogCallDialog';
 import StatusChip from '../components/StatusChip';
 import { WA_COMPANIES } from '../config';
 import { useData } from '../data/DataContext';
-import { fyLabel, growthPct, parseISO } from '../lib/analytics';
+import { callerOf, fyLabel, growthPct, parseISO } from '../lib/analytics';
 import { fetchBills, type ApiBill } from '../lib/api';
 import { cleanMobile, followUp, mobileList } from '../lib/followup';
 import { callGuide } from '../lib/insights';
@@ -72,6 +72,9 @@ const billCols: GridColDef<BillRow>[] = [
   { field: 'amt', headerName: 'Net Amt', type: 'number', width: 120, valueFormatter: (v: number) => fmtINR(v) },
   { field: 'salesman', headerName: 'Bill agent', width: 150 },
 ];
+
+/** A name the caller can say on the phone: login ids like SALESCO1 are left out (greeting then has no name). */
+const speaker = (n: string) => (/^SALES\s*CO\s*\d+$/i.test(n.trim()) ? '' : n);
 
 const PRIORITY_COLOR: Record<string, 'error' | 'warning' | 'info' | 'default' | 'success'> = {
   CRITICAL: 'error', HIGH: 'error', MEDIUM: 'warning', DORMANT: 'default', HEALTHY: 'success', // NEW (switched off): NEW: 'info',
@@ -140,7 +143,7 @@ export default function PartyDetail() {
     const g = bills && model ? callGuide({
       bills, refMonth, cyFyStart: model.cyFyStart, lyFyStart: model.lyFyStart, dataEnd: model.maxMonth,
       // who is calling: the party's Marketing Executive, else the signed-in one (owners: no name)
-      owner: row.owner, caller: row.coordinator || (data && !data.user.owner ? data.user.name : ''), company: data?.company.name,
+      owner: row.owner, caller: speaker(row.salesCor || row.coordinator || (data && !data.user.owner ? data.user.name : '')), company: data?.company.name,
     }) : null;
     const parts = g ? [
       { title: 'Why this call', points: g.why },
@@ -200,7 +203,9 @@ export default function PartyDetail() {
         </Box>
         <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
           <PartyStatusSelect row={row} onDone={setToast} size="medium" />
-          <Button variant="contained" startIcon={<AddIcCallOutlined />} onClick={() => setLogOpen(true)}>Log call</Button>
+          {(data?.user.owner || (data && callerOf(data.user, row))) && (
+            <Button variant="contained" startIcon={<AddIcCallOutlined />} onClick={() => setLogOpen(true)}>Log call</Button>
+          )}
         </Stack>
       </Stack>
 
@@ -221,6 +226,7 @@ export default function PartyDetail() {
                 } /></Grid>
                 <Grid size={6}><Info label="City" value={row.city} /></Grid>
                 <Grid size={6}><Info label="Marketing Executive" value={row.coordinator} /></Grid>
+                <Grid size={6}><Info label="Sales Co-ordinator" value={row.salesCor} /></Grid>
                 <Grid size={6}><Info label="Last order" value={fmtDate(row.lastOrderDate)} /></Grid>
                 <Grid size={6}><Info label="Area" value={row.area} /></Grid>
                 <Grid size={12}><Info label="GST No" value={row.gst} /></Grid>

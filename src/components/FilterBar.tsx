@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { useData } from '../data/DataContext';
 
 export default function FilterBar({ children, showSearch = true }: { children?: ReactNode; showSearch?: boolean }) {
-  const { filters, setFilters, coordinators } = useData();
+  const { filters, setFilters, coordinators, salesCors } = useData();
   return (
     <Stack direction="row" useFlexGap spacing={1.5} sx={{ flexWrap: 'wrap', mb: 2, alignItems: 'center' }}>
       {coordinators.length > 1 && (
@@ -18,6 +18,18 @@ export default function FilterBar({ children, showSearch = true }: { children?: 
         >
           <MenuItem value="">All</MenuItem>
           {coordinators.map((s) => (
+            <MenuItem key={s} value={s}>{s}</MenuItem>
+          ))}
+        </TextField>
+      )}
+      {salesCors.length > 1 && (
+        <TextField
+          select size="small" label="Sales Co-ordinator" value={filters.salesCor}
+          onChange={(e) => setFilters({ salesCor: e.target.value })} sx={{ minWidth: 180 }}
+          slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+        >
+          <MenuItem value="">All</MenuItem>
+          {salesCors.map((s) => (
             <MenuItem key={s} value={s}>{s}</MenuItem>
           ))}
         </TextField>

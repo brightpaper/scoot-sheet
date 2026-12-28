@@ -5,7 +5,8 @@ import { ApiError, fetchData, getToken, refreshToken, setToken, signOut as apiSi
 import { mk } from '../lib/format';
 
 export interface Filters {
-  coordinator: string; // '' = all
+  coordinator: string; // Marketing Executive, '' = all
+  salesCor: string; // Sales Co-ordinator, '' = all
   search: string;
 }
 
@@ -31,6 +32,7 @@ interface Ctx {
   /** The Company Master "Do Not Deal" parties of this company, same filters */
   dndRows: ScootRow[];
   coordinators: string[];
+  salesCors: string[];
   addLocalCall: (c: ApiCall) => void;
 }
 
@@ -47,7 +49,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [needSignIn, setNeedSignIn] = useState(false);
   const [nonce, setNonce] = useState({ n: 0, fresh: false });
   const [refMonth, setRefMonth] = useState(CURRENT_MONTH);
-  const [filters, setFiltersState] = useState<Filters>({ coordinator: '', search: '' });
+  const [filters, setFiltersState] = useState<Filters>({ coordinator: '', salesCor: '', search: '' });
 
   useEffect(() => {
     let alive = true;
@@ -86,7 +88,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const setCompanyId = useCallback((id: string) => {
     localStorage.setItem('company', id);
     setCompanyIdState(id);
-    setFiltersState({ coordinator: '', search: '' });
+    setFiltersState({ coordinator: '', salesCor: '', search: '' });
   }, []);
 
   const model = useMemo(() => (data ? buildModel(data, refMonth) : null), [data, refMonth]);
@@ -97,6 +99,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return model.rows.filter(
       (r) =>
         (!filters.coordinator || r.coordinator === filters.coordinator) &&
+        (!filters.salesCor || r.salesCor === filters.salesCor) &&
         (!q || r.name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q) || r.city.toLowerCase().includes(q)),
     );
   }, [model, filters]);
@@ -105,6 +108,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const dndRows = useMemo(() => matching.filter((r) => r.doNotDeal), [matching]);
 
   const coordinators = useMemo(() => [...new Set(model?.rows.map((r) => r.coordinator).filter(Boolean))].sort(), [model]);
+  const salesCors = useMemo(() => [...new Set(model?.rows.map((r) => r.salesCor).filter(Boolean))].sort(), [model]);
 
   const addLocalCall = useCallback((c: ApiCall) => {
     setData((d) => (d ? { ...d, calls: [...d.calls, c] } : d));
@@ -129,6 +133,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     dndRows,
     inactiveRows,
     coordinators,
+    salesCors,
     addLocalCall,
   };
   return <DataCtx.Provider value={value}>{children}</DataCtx.Provider>;

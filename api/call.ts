@@ -5,7 +5,7 @@ import { handler } from './_lib/http.js';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { addCachedCall, CALL_COLS, headerIndex, loadCompany, type Call } from './_lib/load.js';
-import { scopeFor } from './_lib/scope.js';
+import { callerFor, scopeFor } from './_lib/scope.js';
 
 const str = (v: unknown) => String(v ?? '').trim();
 
@@ -25,7 +25,7 @@ function rgb(hex: string) {
 
 /**
  * POST /api/call — mirror of submitCallLog() in Code.gs:
- *  - a sales co-ordinator always logs under their OWN name (scope[0]); owners pick the name
+ *  - the party's Sales Co-ordinator logs under their own name (its Marketing Executive when it has none); owners pick the name
  *  - only for a party assigned to them
  *  - outcome required; contact number exactly 10 digits (+91 trimmed), stored as text
  *  - date = today; column C (Party Code) is a formula and is NEVER written
@@ -43,8 +43,10 @@ export default handler(async (req) => {
   if (!s.codes.has(code)) throw new HttpError(403, 'This party is not assigned to you.');
   const party = s.parties.find((p) => p.code === code)!;
 
-  const salesman = u.owner ? str(b.salesman).toUpperCase() : u.name;
-  if (!salesman) throw new HttpError(400, 'Please select the marketing executive first.');
+  // the party's Sales Co-ordinator makes the call; owners pick the name
+  const salesman = u.owner ? str(b.salesman).toUpperCase() : callerFor(u, party);
+  if (!salesman && !u.owner) throw new HttpError(403, `Calls for ${party.name} are made by its Sales Co-ordinator ${party.salesCor}.`);
+  if (!salesman) throw new HttpError(400, 'Please select the Sales Co-ordinator first.');
   const outcome = str(b.outcome);
   if (!outcome) throw new HttpError(400, 'Please select the call outcome.');
 

@@ -3,7 +3,7 @@ import { dndIn, listStatus, withDoNotDeal, type DndRow, type MasterRow, type Par
 
 const d = (code: string, firm: string, status = '', name = code): DndRow => ({ code, name, city: 'SURAT', owner: '', firm, mobile: '', status });
 const p = (code: string): Party => ({ code, name: code, owner: '', coordinator: 'SURESH', city: '', area: '', state: '', gst: '', mobile: '' });
-const m = (code: string, status: string): MasterRow => ({ code, name: code, owner: '', area: '', exec: '', mobile: '', status });
+const m = (code: string, status: string): MasterRow => ({ code, name: code, owner: '', area: '', exec: '', salesCor: '', mobile: '', status });
 const flags = (out: Party[]) => out.map((x) => [x.code, x.doNotDeal ? 'dnd' : x.markedDormant ? 'dormant' : 'active']);
 
 describe('Do Not Deal', () => {

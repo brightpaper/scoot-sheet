@@ -25,7 +25,9 @@ export interface Party {
   code: string;
   name: string;
   owner: string;
-  coordinator: string; // Code sheet "SalesP" = Sales Co-ordinator
+  coordinator: string; // Marketing Executive: Company Master "Sales Exe" (old Code tab: "SalesP")
+  /** Sales Co-ordinator: Company Master "Sales Cor". Makes the calls; blank = the Marketing Executive does. */
+  salesCor?: string;
   city: string;
   area: string;
   state: string;
@@ -71,11 +73,18 @@ export interface MasterRow {
   owner: string; // "Group"
   area: string;
   exec: string; // "Sales Exe" = Marketing Executive
+  salesCor: string; // "Sales Cor" = Sales Co-ordinator ("-" = none)
   mobile: string;
   status: string; // "Status": Active / Dormant / Do Not Deal (blank = Active)
 }
 
 /* ---------- Helpers ---------- */
+
+/** A person's name from a sheet cell: trimmed, upper case, inner spaces squeezed; "-" or "–" = nobody. */
+export function personName(v: string): string {
+  const s = v.trim().replace(/\s+/g, ' ').toUpperCase();
+  return /^[-–—.]*$/.test(s) ? '' : s;
+}
 
 const str = (v: unknown) => String(v ?? '').trim();
 export const nameKey = (s: unknown) => str(s).replace(/\s+/g, ' ').toUpperCase(); // nameKey_()
@@ -155,7 +164,7 @@ const DND_COLS = {
 };
 const MASTER_COLS = {
   code: ['Party Code', 'Code'], name: ['Party Name', 'Party'], owner: ['Group', 'Owner Name', 'Owner'], area: ['Area'],
-  exec: ['Sales Exe', 'Sales Executive', 'Marketing Executive'], mobile: ['Mobile', 'Mobile No'], status: ['Status'],
+  exec: ['Sales Exe', 'Sales Executive', 'Marketing Executive'], salesCor: ['Sales Cor', 'Sales Co-ordinator', 'Sales Coordinator'], mobile: ['Mobile', 'Mobile No'], status: ['Status'],
 };
 export const CALL_COLS = {
   date: ['Date'], party: ['Party Name'], code: ['Party Code'], salesman: ['Sales Co-ordinator', 'Sales Coordinator', 'Marketing Executive', 'Salesman'],
@@ -255,7 +264,7 @@ function toMaster(rows: unknown[][]): MasterRow[] {
   for (let i = 1; i < rows.length; i++) {
     const r = rows[i];
     const g = (k: keyof typeof MASTER_COLS) => (c[k] >= 0 ? str(r[c[k]]) : '');
-    if (g('code')) out.push({ code: g('code'), name: g('name'), owner: g('owner'), area: g('area'), exec: g('exec').toUpperCase(), mobile: g('mobile'), status: g('status') });
+    if (g('code')) out.push({ code: g('code'), name: g('name'), owner: g('owner'), area: g('area'), exec: personName(g('exec')), salesCor: personName(g('salesCor')), mobile: g('mobile'), status: g('status') });
   }
   return out;
 }
@@ -363,7 +372,7 @@ export function partiesFromMaster(companyId: string, master: MasterRow[], codeTa
     seen.add(m.code);
     const o = old.get(m.code);
     out.push({
-      code: m.code, name: m.name || o?.name || m.code, owner: m.owner || o?.owner || '', coordinator: m.exec,
+      code: m.code, name: m.name || o?.name || m.code, owner: m.owner || o?.owner || '', coordinator: m.exec, salesCor: m.salesCor,
       city: o?.city || '', area: m.area || o?.area || '', state: o?.state || '', gst: o?.gst || '',
       mobile: hasMobile(m.mobile) || !o?.mobile ? m.mobile : o.mobile,
     });

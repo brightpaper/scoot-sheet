@@ -38,8 +38,10 @@ export default handler(async (req) => {
   if (!s.codes.has(code)) throw new HttpError(403, 'This party is not assigned to you.');
   const party = s.parties.find((p) => p.code === code)!;
 
-  // a Marketing Executive always files under their own name; owners pick it
-  const own = INDENT.salesPeople.find((p) => p.toUpperCase() === u.name.toUpperCase()) || title(u.name);
+  // Sales Person Name = the party's Marketing Executive (Surat Indent lists only them), so an
+  // enquiry filed by the Sales Co-ordinator still goes under the right person; owners pick it
+  const match = (n: string) => INDENT.salesPeople.find((p) => p.toUpperCase() === n.toUpperCase());
+  const own = match(party.coordinator || '') || match(u.name) || title(party.coordinator || u.name);
 
   if (req.method === 'GET') {
     const enquiries = enquiriesFor(await readEnquiries(), party.name);

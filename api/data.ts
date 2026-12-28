@@ -14,7 +14,7 @@ export default handler(async (req) => {
   const d = await loadCompany(c, qs(req.query.fresh) === '1');
   const s = scopeFor(u, d);
   if (!u.owner && !s.codes.size) {
-    throw new HttpError(403, `No parties assigned to ${u.who} in the ${c.name} Code sheet. Ask the owner to fill in the SalesP column.`);
+    throw new HttpError(403, `No parties assigned to ${u.who} in the Company Master (${c.name}). Ask the owner to fill in the Sales Exe or Sales Cor column.`);
   }
   const agg = aggregate(s);
   return {

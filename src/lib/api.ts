@@ -12,7 +12,8 @@ export interface ApiParty {
   code: string;
   name: string;
   owner: string;
-  coordinator: string; // Sales Co-ordinator (Code sheet SalesP)
+  coordinator: string; // Marketing Executive (Company Master "Sales Exe")
+  salesCor?: string; // Sales Co-ordinator (Company Master "Sales Cor"): makes the calls
   city: string;
   area: string;
   state: string;
