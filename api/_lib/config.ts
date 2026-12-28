@@ -62,7 +62,7 @@ export const COMPANIES: CompanyServerConfig[] = [
       },
     },
     // owners' "who made this call" list: Sales Co-ordinators first, then Marketing Executives
-    salesmen: ['SALESCO1', 'SALESCO2', 'DEV', 'VISHAL', 'SUNNY', 'SURESH', 'LOKESH', 'NARENDRA', 'HARSH'],
+    salesmen: ['SALESCO1', 'SALESCO2', 'DEV', 'SURESH', 'LOKESH', 'NARENDRA', 'HARSH'],
   },
   {
     id: 'sjae',
