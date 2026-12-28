@@ -56,13 +56,13 @@ export const COMPANIES: CompanyServerConfig[] = [
         'marketing3@brightpaper.co.in': 'NARENDRA',
         'salesvapi@brightpaper.co.in': 'HARSH',
         // Sales Co-ordinators: names as the Company Master "Sales Cor" column writes them
-        'salesco03@brightpaper.co.in': 'SALESCO1',
-        'salesco04@brightpaper.co.in': 'SALESCO2',
+        'salesco03@brightpaper.co.in': 'SALESCO01',
+        'salesco04@brightpaper.co.in': 'SALESCO02',
         'salesco05@brightpaper.co.in': 'DEV',
       },
     },
     // owners' "who made this call" list: Sales Co-ordinators first, then Marketing Executives
-    salesmen: ['SALESCO1', 'SALESCO2', 'DEV', 'SURESH', 'LOKESH', 'NARENDRA', 'HARSH'],
+    salesmen: ['SALESCO01', 'SALESCO02', 'DEV', 'SURESH', 'LOKESH', 'NARENDRA', 'HARSH'],
   },
   {
     id: 'sjae',
@@ -79,12 +79,12 @@ export const COMPANIES: CompanyServerConfig[] = [
         'marketing3@brightpaper.co.in': 'NARENDRA',
         'salesvapi@brightpaper.co.in': 'HARSH',
         // Sales Co-ordinators: names as the Company Master "Sales Cor" column writes them
-        'salesco03@brightpaper.co.in': 'SALESCO1',
-        'salesco04@brightpaper.co.in': 'SALESCO2',
+        'salesco03@brightpaper.co.in': 'SALESCO01',
+        'salesco04@brightpaper.co.in': 'SALESCO02',
         'salesco05@brightpaper.co.in': 'DEV',
       },
     },
-    salesmen: ['SALESCO1', 'SALESCO2', 'DEV', 'SURESH', 'LOKESH', 'RAMESH', 'NARENDRA', 'HARSH'],
+    salesmen: ['SALESCO01', 'SALESCO02', 'DEV', 'SURESH', 'LOKESH', 'RAMESH', 'NARENDRA', 'HARSH'],
   },
 ];
 
