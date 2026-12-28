@@ -150,7 +150,7 @@ export const INDENT = {
   firmOf: { bp: 'BRIGHT PAPER', sjae: 'SHRI JAY AMBE ENTERPRISES' } as Record<string, string>,
   firms: ['BRIGHT PAPER', 'SHRI JAY AMBE ENTERPRISES', 'SHRI JAY AMBE GODOWN'],
   salesPeople: ['Suresh', 'Lokesh', 'Narendra', 'Harsh'],
-  doers: ['Vishal', 'Sunny', 'Dev'],
+  doers: ['SALESCO01', 'SALESCO02', 'Dev'], // Surat Indent Doer Name (Sunny -> SALESCO01, Vishal -> SALESCO02)
   modes: ['Through Message', 'Through Call', 'Through Visit', 'Sample courier'],
   locations: ['SURAT', 'VAPI', 'VADODARA', 'AHMEDABAD'],
   suppliers: [
