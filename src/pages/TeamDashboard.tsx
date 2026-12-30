@@ -477,7 +477,7 @@ export default function TeamDashboard() {
             </Grid>
           )}
           {dnd && dnd.cyParties > 0 && (<>
-            <Grid size={{ xs: 12, md: 4 }}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <ChartCard title="Do Not Deal · bills by month (MT)" subtitle={`This FY · ${fmtMT(dnd.cyQty)} · ${fmtINR(dnd.cyAmt)}`} height={260}>
                 <BarChart
                   xAxis={[{ scaleType: 'band', data: dnd.byMonth.map((m) => mkLabel(m.mk)), categoryGapRatio: 0.3, disableTicks: true }]}
@@ -492,13 +492,9 @@ export default function TeamDashboard() {
                 />
               </ChartCard>
             </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <TopQtyChart title="Do Not Deal · by party (MT)" when="This FY" label="Billed" palette={viz.series} empty="No bill this FY."
                 items={dnd.parties.filter((p) => p.cyQty > 0).map((p) => [p.name, p.cyQty])} />
-            </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <TopQtyChart title="Do Not Deal · by Sales Co-ordinator (MT)" when="This FY · (parties)" label="Billed" palette={viz.series} empty="No bill this FY."
-                items={dnd.byPerson.map(([n, c, q]) => [`${n} (${c})`, q])} />
             </Grid>
           </>)}
           <Grid size={12}>
