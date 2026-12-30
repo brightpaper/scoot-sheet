@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Lead } from './api';
-import { leadPlace, nbdStats, sheetDate } from './nbd';
+import { nbdStats, sheetDate } from './nbd';
 
 const names = ['Introduction mail', 'Client visit', 'Sample courier', 'Price list', 'Order follow up'];
 const lead = (eq: string, date: string, status: string, done: number, sp = 'Lokesh', qty = ''): Lead => ({
@@ -27,16 +27,5 @@ describe('nbdStats', () => {
   it('reads sheet dates', () => {
     expect(sheetDate('31/12/2025 18:02:44')?.getHours()).toBe(18);
     expect(sheetDate('x')).toBeNull();
-  });
-});
-
-describe('leadPlace', () => {
-  it('joins spellings and takes the city after the comma', () => {
-    expect(leadPlace('gorwa, vadodara')).toBe('VADODARA');
-    expect(leadPlace('Baroda')).toBe('VADODARA');
-    expect(leadPlace('Navsari Gidc')).toBe('NAVSARI');
-    expect(leadPlace('Khatodara, surat')).toBe('SURAT');
-    expect(leadPlace('udhna ')).toBe('UDHNA');
-    expect(leadPlace('')).toBe('Not given');
   });
 });

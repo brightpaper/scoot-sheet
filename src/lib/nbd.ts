@@ -13,18 +13,6 @@ const qtyOf = (s: string) => {
 };
 const DAY = 86_400_000;
 
-/**
- * Location as typed in the sheet -> one place name: the last part after a comma ("gorwa, vadodara"
- * -> VADODARA), capitals, "GIDC" dropped, Baroda / Vadodara and Surat spellings joined. Blank -> "Not given".
- */
-export function leadPlace(loc: string): string {
-  const parts = loc.split(',').map((x) => x.trim()).filter(Boolean);
-  let p = (parts[parts.length - 1] ?? '').toUpperCase().replace(/\bGIDC\b/g, '').replace(/[.\s]+/g, ' ').trim();
-  if (/VADODARA|BARODA/.test(p)) p = 'VADODARA';
-  else if (/\bSURAT\b/.test(p)) p = 'SURAT';
-  return p || 'Not given';
-}
-
 export interface LeadRow extends Lead {
   id: string;
   open: boolean;
@@ -84,17 +72,8 @@ export function nbdStats(leads: Lead[], inMonths: (mk: number) => boolean, now: 
     if (r.status === 'YES') s.yes++;
     src.set(r.source, s);
   }
-  const plc = new Map<string, { leads: number; yes: number }>();
-  for (const r of rows) {
-    const k = leadPlace(r.location);
-    const v = plc.get(k) ?? { leads: 0, yes: 0 };
-    v.leads++;
-    if (r.status === 'YES') v.yes++;
-    plc.set(k, v);
-  }
   return {
     rows,
-    places: [...plc.entries()].sort((a, b) => b[1].leads - a[1].leads || b[1].yes - a[1].yes),
     total: rows.length, yes: yes.length, no: no.length, open: open.length,
     yesQty: yes.reduce((a, r) => a + qtyOf(r.qty), 0),
     overdue: open.filter((r) => r.overdueDays > 0).length,
