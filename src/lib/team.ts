@@ -1,6 +1,7 @@
 /**
  * Team Dashboard numbers: who called how much, follow ups, new parties (NBD) and the
- * parties that stopped exactly 3 months ago (CRR, same rule as the NBD of CRR page).
+ * parties that stopped exactly 3 months ago (same rule as the NBD of CRR page), plus CRR =
+ * Customer Retention Rate.
  * Pure functions over the Scoot Sheet rows, so they are easy to test.
  */
 import type { CallRow, MonthQA, ScootRow } from './analytics';
@@ -101,4 +102,53 @@ export function newParties(rows: ScootRow[], partyMonthly: Map<string, Map<numbe
     });
   }
   return out.sort((a, b) => b.firstMonth - a.firstMonth || b.fytdQty - a.fytdQty);
+}
+
+export interface LostParty {
+  id: string;
+  code: string;
+  name: string;
+  lyQty: number; // KG bought last financial year
+  lastMonth: number | null; // month of the last bill
+  salesCor: string;
+  coordinator: string;
+  lastCall: string; // "date · outcome", '' = never called
+}
+
+export interface Retention {
+  base: number; // parties that bought last financial year
+  retained: number; // of those, bought again this financial year (up to the picked month)
+  lost: LostParty[];
+  byPerson: Map<string, { base: number; retained: number }>; // by assigneeOf
+}
+
+/**
+ * CRR = Customer Retention Rate: of the parties that bought anything last financial year
+ * (Apr–Mar), how many have bought again this financial year up to the picked month.
+ */
+export function retention(rows: ScootRow[], partyMonthly: Map<string, Map<number, MonthQA>>, lyFyStart: number, cyFyStart: number, refMonth: number,
+  fmtCall: (r: ScootRow) => string = () => ''): Retention {
+  let base = 0, retained = 0;
+  const lost: LostParty[] = [];
+  const byPerson = new Map<string, { base: number; retained: number }>();
+  for (const r of rows) {
+    const pm = partyMonthly.get(r.code);
+    if (!pm) continue;
+    let ly = 0, cy = 0, last: number | null = null;
+    for (const [k, v] of pm) {
+      if (!(v.qty > 0)) continue;
+      if (k >= lyFyStart && k < cyFyStart) ly += v.qty;
+      if (k >= cyFyStart && k <= refMonth) cy += v.qty;
+      if (k <= refMonth && (last === null || k > last)) last = k;
+    }
+    if (!(ly > 0)) continue;
+    base++;
+    const who = assigneeOf(r) || NOT_ASSIGNED;
+    const p = byPerson.get(who) ?? { base: 0, retained: 0 };
+    p.base++;
+    if (cy > 0) { retained++; p.retained++; }
+    else lost.push({ id: r.code, code: r.code, name: r.name, lyQty: ly, lastMonth: last, salesCor: r.salesCor, coordinator: r.coordinator, lastCall: fmtCall(r) });
+    byPerson.set(who, p);
+  }
+  return { base, retained, lost: lost.sort((a, b) => b.lyQty - a.lyQty), byPerson };
 }

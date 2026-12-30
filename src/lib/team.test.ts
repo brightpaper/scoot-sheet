@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CallRow, MonthQA, ScootRow } from './analytics';
-import { newParties, teamStats } from './team';
+import { newParties, retention, teamStats } from './team';
 
 const row = (code: string, x: Partial<ScootRow> = {}): ScootRow => ({
   code, name: code, coordinator: 'LOKESH', salesCor: 'SALESCO01', callsThisMonth: 0, calls: [], cyFytdQty: 0,
@@ -38,5 +38,23 @@ describe('newParties (NBD)', () => {
     ]);
     const out = newParties([row('OLD'), row('NEW'), row('LATER')], pm, fy, fy + 8);
     expect(out.map((n) => [n.code, n.firstMonth, n.firstQty])).toEqual([['NEW', fy + 6, 700]]);
+  });
+});
+
+describe('retention (CRR)', () => {
+  it('last year buyers who bought again this year are retained, the rest are lost', () => {
+    const fy = 2026 * 12 + 3, ly = fy - 12;
+    const q = (k: number, qty: number): [number, MonthQA] => [k, { monthKey: k, qty, amount: 0 }];
+    const pm = new Map<string, Map<number, MonthQA>>([
+      ['KEPT', new Map([q(ly + 2, 100), q(fy + 1, 80)])],
+      ['LOST', new Map([q(ly + 5, 900)])],
+      ['NEW', new Map([q(fy + 2, 50)])],
+      ['LATE', new Map([q(ly + 1, 10), q(fy + 9, 10)])], // buys again only after the picked month
+    ]);
+    const r = retention([row('KEPT'), row('LOST'), row('NEW'), row('LATE', { salesCor: 'DEV' })], pm, ly, fy, fy + 8);
+    expect([r.base, r.retained]).toEqual([3, 1]);
+    expect(r.lost.map((x) => x.code)).toEqual(['LOST', 'LATE']);
+    expect(r.byPerson.get('SALESCO01')).toEqual({ base: 2, retained: 1 });
+    expect(r.byPerson.get('DEV')).toEqual({ base: 1, retained: 0 });
   });
 });

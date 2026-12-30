@@ -17,6 +17,7 @@ import EventBusyOutlined from '@mui/icons-material/EventBusyOutlined';
 import FiberNewOutlined from '@mui/icons-material/FiberNewOutlined';
 import PersonOffOutlined from '@mui/icons-material/PersonOffOutlined';
 import ShoppingCartOutlined from '@mui/icons-material/ShoppingCartOutlined';
+import LoyaltyOutlined from '@mui/icons-material/LoyaltyOutlined';
 import DataWarning from '../components/DataWarning';
 import FilterBar from '../components/FilterBar';
 import KpiTile from '../components/KpiTile';
@@ -24,14 +25,16 @@ import PageHeader from '../components/PageHeader';
 import { useData } from '../data/DataContext';
 import type { ScootRow } from '../lib/analytics';
 import { fmtDate, fmtKg, mkLabel, mkMonth, mkYear } from '../lib/format';
-import { newParties, teamStats, type NewParty, type PersonStat } from '../lib/team';
+import { newParties, retention, teamStats, type LostParty, type NewParty, type PersonStat } from '../lib/team';
 import { VIZ } from '../theme';
 import { ChartCard } from './Dashboard';
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const dash = (n: number) => (n ? String(n) : '–');
 
-const personCols: GridColDef<PersonStat & { id: string }>[] = [
+type PersonRow = PersonStat & { id: string; crrBase: number; crrKept: number };
+
+const personCols: GridColDef<PersonRow>[] = [
   { field: 'name', headerName: 'Name', width: 140 },
   { field: 'role', headerName: 'Role', width: 160 },
   { field: 'assigned', headerName: 'Own parties', type: 'number', width: 105, description: 'Parties whose follow up is theirs: Sales Co-ordinator, else Marketing Executive' },
@@ -43,11 +46,30 @@ const personCols: GridColDef<PersonStat & { id: string }>[] = [
     valueGetter: (_v, r) => pct(r.assignedCalled, r.assigned),
     renderCell: (p) => (p.row.assigned ? `${p.row.assignedCalled} / ${p.row.assigned} · ${p.value}%` : '–'),
   },
+  {
+    field: 'crr', headerName: 'CRR', type: 'number', width: 140,
+    description: 'Customer Retention Rate: of their parties that bought last financial year, how many bought again this year',
+    valueGetter: (_v, r) => (r.crrBase ? pct(r.crrKept, r.crrBase) : null),
+    renderCell: (p) => (p.row.crrBase ? `${p.value}% · ${p.row.crrKept} / ${p.row.crrBase}` : '–'),
+  },
   { field: 'orderMilega', headerName: 'Order milega', type: 'number', width: 110, valueFormatter: (v: number) => dash(v) },
   { field: 'noAnswer', headerName: 'Phone nahi utha', type: 'number', width: 130, valueFormatter: (v: number) => dash(v) },
   { field: 'overdue', headerName: 'Follow ups overdue', type: 'number', width: 150, description: 'Own parties whose last call set a next call / order date that has passed', valueFormatter: (v: number) => dash(v) },
   { field: 'urgentNotCalled', headerName: 'Urgent, not called', type: 'number', width: 145, valueFormatter: (v: number) => dash(v) },
   { field: 'lastCall', headerName: 'Last call', width: 110, type: 'date', valueFormatter: (v: Date | null) => (v ? fmtDate(v) : '–') },
+];
+
+const lostCols: GridColDef<LostParty>[] = [
+  { field: 'name', headerName: 'Party', flex: 1.3, minWidth: 220 },
+  { field: 'code', headerName: 'Code', width: 90 },
+  { field: 'lyQty', headerName: 'Qty last FY', type: 'number', width: 120, valueFormatter: (v: number) => fmtKg(v) },
+  { field: 'lastMonth', headerName: 'Last order', width: 110, valueFormatter: (v: number | null) => (v === null ? '–' : mkLabel(v)) },
+  { field: 'salesCor', headerName: 'Sales Co-ordinator', width: 150 },
+  { field: 'coordinator', headerName: 'Marketing Executive', width: 160 },
+  {
+    field: 'lastCall', headerName: 'Last call', flex: 1, minWidth: 200,
+    renderCell: (p) => p.value || <Typography variant="body2" color="error">Not called</Typography>,
+  },
 ];
 
 const nbdCols: GridColDef<NewParty>[] = [
@@ -89,19 +111,22 @@ export default function TeamDashboard() {
 
   const d = useMemo(() => {
     if (!model) return null;
-    const people = teamStats(filteredRows, model.calls, refMonth, salesCors, new Date()).map((p) => ({ ...p, id: p.name }));
+    const crr = retention(filteredRows, model.partyMonthly, model.lyFyStart, model.cyFyStart, refMonth,
+      (r) => (r.lastCall ? `${fmtDate(r.lastCall.date)} · ${r.lastCall.outcome}` : ''));
+    const people: PersonRow[] = teamStats(filteredRows, model.calls, refMonth, salesCors, new Date())
+      .map((p) => ({ ...p, id: p.name, crrBase: crr.byPerson.get(p.name)?.base ?? 0, crrKept: crr.byPerson.get(p.name)?.retained ?? 0 }));
     const calls = people.reduce((a, p) => a + p.calls, 0);
     const calledParties = filteredRows.filter((r) => r.callsThisMonth > 0).length;
     const overdue = people.reduce((a, p) => a + p.overdue, 0);
     const orders = people.reduce((a, p) => a + p.orderMilega, 0);
     const nbdAll = newParties(filteredRows, model.partyMonthly, model.cyFyStart, refMonth);
     const nbdMonth = nbdAll.filter((n) => n.firstMonth === refMonth);
-    const crr = filteredRows.filter((r) => r.nbd);
+    const stopped = filteredRows.filter((r) => r.nbd);
     const days = new Date(mkYear(refMonth), mkMonth(refMonth) + 1, 0).getDate();
     const perDay = new Array(days).fill(0);
     const codes = new Set(filteredRows.map((r) => r.code));
     for (const c of model.calls) if (c.monthKey === refMonth && c.date && codes.has(c.code)) perDay[c.date.getDate() - 1]++;
-    return { people, calls, calledParties, overdue, orders, nbdAll, nbdMonth, crr, crrCalled: crr.filter((r) => r.callsThisMonth > 0).length, perDay };
+    return { people, calls, calledParties, overdue, orders, nbdAll, nbdMonth, crr, stopped, stoppedCalled: stopped.filter((r) => r.callsThisMonth > 0).length, perDay };
   }, [model, filteredRows, refMonth, salesCors]);
 
   if (!model || !d) return null;
@@ -111,7 +136,7 @@ export default function TeamDashboard() {
     <Box>
       <PageHeader
         title="Team Dashboard"
-        subtitle={<>Calls, follow ups, new parties and CRR for <b>{mkLabel(refMonth)}</b> · {filteredRows.length} approved parties</>}
+        subtitle={<>Calls, follow ups, new parties (NBD) and retention (CRR) for <b>{mkLabel(refMonth)}</b> · {filteredRows.length} approved parties</>}
       />
       <DataWarning />
       <FilterBar showSearch={false} />
@@ -133,7 +158,8 @@ export default function TeamDashboard() {
           <KpiTile color="secondary" icon={<FiberNewOutlined />} label={`NBD · ${mkLabel(refMonth)}`} value={String(d.nbdMonth.length)} sub={`${d.nbdAll.length} new parties this FY`} onClick={() => setTab(1)} hint="Show the new parties" />
         </Grid>
         <Grid size={{ xs: 6, md: 4, xl: 2 }}>
-          <KpiTile color="warning" icon={<PersonOffOutlined />} label="CRR · stopped 3 months" value={String(d.crr.length)} sub={`${d.crrCalled} called this month`} onClick={() => setTab(2)} hint="Show the parties that stopped 3 months ago" />
+          <KpiTile color="warning" icon={<LoyaltyOutlined />} label="CRR · retention" value={d.crr.base ? `${pct(d.crr.retained, d.crr.base)}%` : '–'}
+            sub={`${d.crr.retained} of ${d.crr.base} last-FY parties bought again · ${d.crr.lost.length} lost`} onClick={() => setTab(2)} hint="Show the lost parties" />
         </Grid>
 
         <Grid size={{ xs: 12, md: 5 }}>
@@ -166,7 +192,8 @@ export default function TeamDashboard() {
               <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" allowScrollButtonsMobile>
                 <Tab label={`Team · ${mkLabel(refMonth)}`} />
                 <Tab label={<Box component="span">NBD · new parties <Chip size="small" label={d.nbdAll.length} sx={{ ml: 0.5 }} /></Box>} />
-                <Tab label={<Box component="span">CRR · stopped 3 months <Chip size="small" label={d.crr.length} sx={{ ml: 0.5 }} /></Box>} />
+                <Tab label={<Box component="span">CRR · lost parties <Chip size="small" label={d.crr.lost.length} sx={{ ml: 0.5 }} /></Box>} />
+                <Tab icon={<PersonOffOutlined fontSize="small" />} iconPosition="start" label={<Box component="span">Stopped 3 months <Chip size="small" label={d.stopped.length} sx={{ ml: 0.5 }} /></Box>} />
               </Tabs>
             </CardContent>
             <Box sx={{ height: 480 }}>
@@ -181,15 +208,22 @@ export default function TeamDashboard() {
                   localeText={{ noRowsLabel: 'No new party this financial year yet.' }} />
               )}
               {tab === 2 && (
-                <DataGrid rows={d.crr} columns={crrCols} getRowId={(r) => r.code} density="compact" disableRowSelectionOnClick showToolbar
+                <DataGrid rows={d.crr.lost} columns={lostCols} density="compact" disableRowSelectionOnClick showToolbar
                   onRowClick={(p) => open(String(p.id))} sx={{ border: 0, '& .MuiDataGrid-row': { cursor: 'pointer' } }}
-                  slotProps={{ toolbar: { csvOptions: { fileName: `crr-${mkLabel(refMonth)}`, utf8WithBom: true } } }}
+                  slotProps={{ toolbar: { csvOptions: { fileName: `crr-lost-${mkLabel(refMonth)}`, utf8WithBom: true } } }}
+                  localeText={{ noRowsLabel: 'Every party of last year has bought again.' }} />
+              )}
+              {tab === 3 && (
+                <DataGrid rows={d.stopped} columns={crrCols} getRowId={(r) => r.code} density="compact" disableRowSelectionOnClick showToolbar
+                  onRowClick={(p) => open(String(p.id))} sx={{ border: 0, '& .MuiDataGrid-row': { cursor: 'pointer' } }}
+                  slotProps={{ toolbar: { csvOptions: { fileName: `stopped-3-months-${mkLabel(refMonth)}`, utf8WithBom: true } } }}
                   localeText={{ noRowsLabel: 'No party stopped exactly 3 months ago.' }} />
               )}
             </Box>
           </Card>
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-            NBD: first bill this financial year (nothing bought last year). CRR: last order 4 months back, nothing in the 3 months since (same as the NBD of CRR page).
+            NBD: first bill this financial year (nothing bought last year). CRR (Customer Retention Rate): of the parties that bought last financial year, how many
+            bought again this year up to {mkLabel(refMonth)}. Stopped 3 months: last order 4 months back, nothing since (same as the NBD of CRR page).
             A party's follow up belongs to its Sales Co-ordinator, else its Marketing Executive.
           </Typography>
         </Grid>
