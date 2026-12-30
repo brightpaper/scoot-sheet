@@ -26,7 +26,9 @@ import { callerOf } from '../lib/analytics';
  * owners pick the name. The server enforces it.
  */
 export default function LogCallDialog({ party, open, onClose, onSaved }: { party: ScootRow | null; open: boolean; onClose: () => void; onSaved?: (msg: string) => void }) {
-  const { data, companyId, addLocalCall } = useData();
+  const { data, companyId, addLocalCall, salesCors } = useData();
+  // "Called by" lists only the Sales Co-ordinators (they make every call); all names if none is known
+  const callers = data ? (data.salesmen.filter((s) => salesCors.includes(s)).length ? data.salesmen.filter((s) => salesCors.includes(s)) : data.salesmen) : [];
   const [salesman, setSalesman] = useState('');
   const [outcome, setOutcome] = useState('');
   const [remark, setRemark] = useState('');
@@ -64,10 +66,10 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
 
   useEffect(() => {
     if (open && party && data) {
-      // owner: the party's Sales Co-ordinator, else its Marketing Executive, else whoever called it last, else the last one picked here
-      const known = (s?: string) => (s && data.salesmen.includes(s) ? s : '');
+      // owner: the party's Sales Co-ordinator, else the Sales Co-ordinator who called it last, else the last one picked here
+      const known = (s?: string) => (s && callers.includes(s) ? s : '');
       setSalesman(owner
-        ? known(party.salesCor) || known(party.coordinator) || known(party.calls.find((c) => known(c.coordinator))?.coordinator) || known(localStorage.getItem('salesman') || '')
+        ? known(party.salesCor) || known(party.calls.find((c) => known(c.coordinator))?.coordinator) || known(localStorage.getItem('salesman') || '')
         : callerOf(data.user, party) || data.user.name);
       setOutcome('');
       setRemark('');
@@ -128,15 +130,16 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
       <DialogTitle>
         Log call
         <Typography variant="body2" color="text.secondary">{party.name} · {party.code}</Typography>
+        <Typography variant="body2" color="text.secondary">Marketing Executive: <b>{party.coordinator || '–'}</b></Typography>
       </DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
           <CallHistory calls={party.calls} max={3} />
           {pendingCount > 0 && <PendingEnquiries company={companyId} code={party.code} indent={indent} onSaved={onSaved} card={false} />}
           {owner ? (
-            <TextField select label="Called by" value={salesman} onChange={(e) => setSalesman(e.target.value)} required
-              error={!salesman} helperText={salesman ? undefined : 'Pick who made this call — this party has no Sales Co-ordinator or Marketing Executive in the Company Master'}>
-              {data.salesmen.map((c) => (
+            <TextField select label="Called by (Sales Co-ordinator)" value={salesman} onChange={(e) => setSalesman(e.target.value)} required
+              error={!salesman} helperText={salesman ? undefined : 'Pick the Sales Co-ordinator who made this call: this party has none in the Company Master'}>
+              {callers.map((c) => (
                 <MenuItem key={c} value={c}>{c}</MenuItem>
               ))}
             </TextField>
