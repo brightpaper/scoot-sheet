@@ -120,7 +120,7 @@ const crrCols: GridColDef<ScootRow>[] = [
 // noSale: the last sale month, when the sale data reaches none of the months picked (no bill to show yet)
 const enqCols = (by: EnquiryBy, noSale = ''): GridColDef<EnquiryPerson>[] => [
   {
-    field: 'name', headerName: by === 'salesPerson' ? 'Marketing Executive' : 'Sales Co-ordinator', flex: 1, minWidth: 118,
+    field: 'name', headerName: by === 'salesPerson' ? 'Marketing Executive' : 'Sales Co-ordinator', flex: 1.6, minWidth: 110,
     description: by === 'both' ? undefined : by === 'doer' ? 'Under the name: the Sales Persons on these enquiries, with how many each' : 'Under the name: the Doers who handled these enquiries, with how many each',
     renderCell: (p) => (
       <Box sx={{ py: 0.75, lineHeight: 1.3 }}>
@@ -130,20 +130,20 @@ const enqCols = (by: EnquiryBy, noSale = ''): GridColDef<EnquiryPerson>[] => [
     ),
   },
   ...(by === 'both' ? [{ field: 'exec', headerName: 'Marketing Executive', width: 150 } as GridColDef<EnquiryPerson>] : []),
-  { field: 'total', headerName: 'Enquiries', type: 'number', width: 84 },
-  { field: 'yes', headerName: 'YES', type: 'number', width: 54 },
-  { field: 'no', headerName: 'NO', type: 'number', width: 54 },
-  { field: 'pending', headerName: 'Pending', type: 'number', width: 70, valueFormatter: (v: number) => dash(v) },
+  { field: 'total', headerName: 'Enquiries', type: 'number', flex: 0.8, minWidth: 82 },
+  { field: 'yes', headerName: 'YES', type: 'number', flex: 0.5, minWidth: 50 },
+  { field: 'no', headerName: 'NO', type: 'number', flex: 0.5, minWidth: 50 },
+  { field: 'pending', headerName: 'Pending', type: 'number', flex: 0.7, minWidth: 76, valueFormatter: (v: number) => dash(v) },
   {
-    field: 'yesPct', headerName: 'YES %', type: 'number', width: 64, description: 'YES out of the enquiries that got a YES or NO',
+    field: 'yesPct', headerName: 'YES %', type: 'number', flex: 0.6, minWidth: 60, description: 'YES out of the enquiries that got a YES or NO',
     valueGetter: (_v, r) => (r.yes + r.no ? pct(r.yes, r.yes + r.no) : null), valueFormatter: (v: number | null) => (v === null ? '–' : `${v}%`),
   },
-  { field: 'yesQty', headerName: 'YES qty', type: 'number', width: 108, valueFormatter: (v: number) => (v ? fmtKg(v) : '–') },
+  { field: 'yesQty', headerName: 'YES qty', type: 'number', flex: 1, minWidth: 100, valueFormatter: (v: number) => (v ? fmtKg(v) : '–') },
   {
-    field: 'billedAmt', headerName: 'Billed amt', type: 'number', width: 100,
+    field: 'billedAmt', headerName: 'Billed amount', type: 'number', flex: 1.1, minWidth: 112,
     description: 'Sale data: what the parties of these YES enquiries were billed in the months picked (each party once)',
-    valueFormatter: (v: number) => (v ? fmtINRShort(v) : '–'),
-    renderCell: (p) => (p.row.billedAmt ? fmtINRShort(p.row.billedAmt)
+    valueFormatter: (v: number) => (v ? fmtINR(v) : '–'),
+    renderCell: (p) => (p.row.billedAmt ? fmtINR(p.row.billedAmt)
       : noSale ? <Box component="span" sx={{ color: 'text.secondary', fontSize: 12 }}>Sale to {noSale}</Box> : '–'),
   },
 ];
