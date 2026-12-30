@@ -120,7 +120,7 @@ const crrCols: GridColDef<ScootRow>[] = [
 // noSale: the last sale month, when the sale data reaches none of the months picked (no bill to show yet)
 const enqCols = (by: EnquiryBy, noSale = ''): GridColDef<EnquiryPerson>[] => [
   {
-    field: 'name', headerName: by === 'salesPerson' ? 'Marketing Executive' : 'Sales Co-ordinator', flex: 1, minWidth: 150,
+    field: 'name', headerName: by === 'salesPerson' ? 'Marketing Executive' : 'Sales Co-ordinator', flex: 1, minWidth: 118,
     description: by === 'both' ? undefined : by === 'doer' ? 'Under the name: the Sales Persons on these enquiries, with how many each' : 'Under the name: the Doers who handled these enquiries, with how many each',
     renderCell: (p) => (
       <Box sx={{ py: 0.75, lineHeight: 1.3 }}>
@@ -130,26 +130,22 @@ const enqCols = (by: EnquiryBy, noSale = ''): GridColDef<EnquiryPerson>[] => [
     ),
   },
   ...(by === 'both' ? [{ field: 'exec', headerName: 'Marketing Executive', width: 150 } as GridColDef<EnquiryPerson>] : []),
-  { field: 'total', headerName: 'Enquiries', type: 'number', width: 85 },
-  { field: 'yes', headerName: 'YES', type: 'number', width: 60 },
-  { field: 'no', headerName: 'NO', type: 'number', width: 60 },
-  { field: 'pending', headerName: 'Pending', type: 'number', width: 72, valueFormatter: (v: number) => dash(v) },
+  { field: 'total', headerName: 'Enquiries', type: 'number', width: 84 },
+  { field: 'yes', headerName: 'YES', type: 'number', width: 54 },
+  { field: 'no', headerName: 'NO', type: 'number', width: 54 },
+  { field: 'pending', headerName: 'Pending', type: 'number', width: 70, valueFormatter: (v: number) => dash(v) },
   {
-    field: 'yesPct', headerName: 'YES %', type: 'number', width: 70, description: 'YES out of the enquiries that got a YES or NO',
+    field: 'yesPct', headerName: 'YES %', type: 'number', width: 64, description: 'YES out of the enquiries that got a YES or NO',
     valueGetter: (_v, r) => (r.yes + r.no ? pct(r.yes, r.yes + r.no) : null), valueFormatter: (v: number | null) => (v === null ? '–' : `${v}%`),
   },
+  { field: 'yesQty', headerName: 'YES qty', type: 'number', width: 108, valueFormatter: (v: number) => (v ? fmtKg(v) : '–') },
   {
-    field: 'yesQty', headerName: 'YES qty · billed', type: 'number', width: 125,
-    description: 'YES qty from the enquiries. Under it: what the parties of these YES enquiries were billed in the months picked (sale data, each party once)',
-    valueFormatter: (v: number) => (v ? fmtKg(v) : '–'),
-    renderCell: (p) => (
-      <Box sx={{ py: 0.75, lineHeight: 1.3, textAlign: 'right', width: '100%' }}>
-        <div>{p.row.yesQty ? fmtKg(p.row.yesQty) : '–'}</div>
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{p.row.billedAmt ? fmtINRShort(p.row.billedAmt) : noSale ? `Sale to ${noSale}` : '₹ –'}</Typography>
-      </Box>
-    ),
+    field: 'billedAmt', headerName: 'Billed amt', type: 'number', width: 100,
+    description: 'Sale data: what the parties of these YES enquiries were billed in the months picked (each party once)',
+    valueFormatter: (v: number) => (v ? fmtINRShort(v) : '–'),
+    renderCell: (p) => (p.row.billedAmt ? fmtINRShort(p.row.billedAmt)
+      : noSale ? <Box component="span" sx={{ color: 'text.secondary', fontSize: 12 }}>Sale to {noSale}</Box> : '–'),
   },
-  { field: 'billedAmt', headerName: 'Billed amount', type: 'number' },
 ];
 
 type Source = 'all' | 'indent' | 'factory';
@@ -261,7 +257,7 @@ function EnquirySection({ companyId, codes, inMonths, when, palette, trendMonths
           <Grid size={{ xs: 12, md: 7 }}>
             <Card sx={{ height: '100%' }}>
               <Box sx={{ height: Math.max(260, s.people.length * (by === 'both' ? 36 : 64) + 110) }}>
-                <DataGrid rows={s.people} columns={enqCols(by, noSale)} columnVisibilityModel={{ billedAmt: false }} getRowHeight={() => 'auto'} density="compact" disableRowSelectionOnClick hideFooter showToolbar
+                <DataGrid rows={s.people} columns={enqCols(by, noSale)} getRowHeight={() => 'auto'} density="compact" disableRowSelectionOnClick hideFooter showToolbar
                   sx={{ ...readOnlyGridSx, '& .MuiDataGrid-cell': { display: 'flex', alignItems: 'center' } }}
                   slotProps={{ toolbar: { csvOptions: { fileName: `enquiries-${by}-${when}`, utf8WithBom: true } } }}
                   localeText={{ noRowsLabel: `No enquiry filed in ${when}.` }} />
