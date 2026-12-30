@@ -194,6 +194,7 @@ export const postCall = (p: CallPayload) =>
 export interface IndentEnquiry {
   eq: string; date: string; firm: string; party: string; required: string; salesPerson: string;
   mode: string; location: string; status: string; remark: string; supplier: string; qty: string; po: string;
+  doer?: string; // Doer Name of the YES / NO step (Sales Co-ordinator)
 }
 export interface IndentOptions {
   firm: string; firms: string[]; salesPeople: string[]; doers: string[]; modes: string[];

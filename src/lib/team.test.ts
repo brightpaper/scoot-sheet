@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CallRow, MonthQA, ScootRow } from './analytics';
-import { newParties, retention, teamStats } from './team';
+import { enquiryStats, newParties, retention, teamStats } from './team';
 
 const row = (code: string, x: Partial<ScootRow> = {}): ScootRow => ({
   code, name: code, coordinator: 'LOKESH', salesCor: 'SALESCO01', callsThisMonth: 0, calls: [], cyFytdQty: 0,
@@ -56,5 +56,22 @@ describe('retention (CRR)', () => {
     expect(r.lost.map((x) => x.code)).toEqual(['LOST', 'LATE']);
     expect(r.byPerson.get('SALESCO01')).toEqual({ base: 2, retained: 1 });
     expect(r.byPerson.get('DEV')).toEqual({ base: 1, retained: 0 });
+  });
+});
+
+describe('enquiryStats', () => {
+  const e = (date: string, status: string, qty = '', doer = 'SALESCO01', supplier = 'MILL A') =>
+    ({ eq: 'EQ', date, status, qty, supplier, salesPerson: 'Suresh', doer, code: 'A' });
+  it('counts YES / NO / pending in the months asked, YES KG by person and supplier', () => {
+    const dec = 2026 * 12 + 11;
+    const list = [
+      e('05/12/2026 10:00:00', 'YES', '20,000'), e('06/12/2026', 'yes', '5000', 'DEV', 'MILL B'),
+      e('07/12/2026', 'NO'), e('08/12/2026', ''), e('30/11/2026', 'YES', '9999'),
+    ];
+    const s = enquiryStats(list, dec, dec, 'doer');
+    expect(s).toMatchObject({ total: 4, yes: 2, no: 1, pending: 1, yesQty: 25000 });
+    expect(s.people.find((p) => p.name === 'SALESCO01')).toMatchObject({ total: 3, yes: 1, no: 1, pending: 1, yesQty: 20000 });
+    expect(s.suppliers).toEqual([['MILL A', 20000], ['MILL B', 5000]]);
+    expect(enquiryStats(list, dec - 1, dec, 'salesPerson').people).toEqual([expect.objectContaining({ name: 'Suresh', total: 5, yesQty: 34999 })]);
   });
 });

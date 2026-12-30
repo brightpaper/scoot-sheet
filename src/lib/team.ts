@@ -152,3 +152,60 @@ export function retention(rows: ScootRow[], partyMonthly: Map<string, Map<number
   }
   return { base, retained, lost: lost.sort((a, b) => b.lyQty - a.lyQty), byPerson };
 }
+
+/* ---------- Surat Indent enquiries (Order Status YES / NO) ---------- */
+
+export interface EnquiryLike { eq: string; date: string; status: string; qty: string; supplier: string; salesPerson: string; doer?: string; code: string }
+
+/** "dd/MM/yyyy …" -> month key (year * 12 + month index), null when unreadable. */
+export function enquiryMonth(date: string): number | null {
+  const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/.exec(date.trim());
+  return m ? +m[3] * 12 + (+m[2] - 1) : null;
+}
+
+const qtyOf = (s: string) => {
+  const n = Number(String(s).replace(/,/g, '').trim());
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+
+export interface EnquiryTotals { total: number; yes: number; no: number; pending: number; yesQty: number }
+export interface EnquiryPerson extends EnquiryTotals { id: string; name: string }
+
+const blankTotals = (): EnquiryTotals => ({ total: 0, yes: 0, no: 0, pending: 0, yesQty: 0 });
+const add = (t: EnquiryTotals, e: EnquiryLike) => {
+  t.total++;
+  const s = e.status.trim().toUpperCase();
+  if (s === 'YES') { t.yes++; t.yesQty += qtyOf(e.qty); }
+  else if (s === 'NO') t.no++;
+  else t.pending++;
+};
+
+/**
+ * Enquiries filed in the months [from, to]: YES / NO / pending, KG of the YES ones, split by
+ * the YES / NO Doer (Sales Co-ordinator) or by the Sales Person Name (Marketing Executive),
+ * and the YES KG by supplier (mill).
+ */
+export function enquiryStats(list: EnquiryLike[], from: number, to: number, by: 'doer' | 'salesPerson') {
+  const all = blankTotals();
+  const people = new Map<string, EnquiryPerson>();
+  const supplier = new Map<string, number>();
+  for (const e of list) {
+    const mk = enquiryMonth(e.date);
+    if (mk === null || mk < from || mk > to) continue;
+    add(all, e);
+    const name = ((by === 'doer' ? e.doer : e.salesPerson) || '').trim() || (by === 'doer' ? 'No doer' : 'No sales person');
+    const key = name.toUpperCase();
+    const p = people.get(key) ?? { id: key, name, ...blankTotals() };
+    add(p, e);
+    people.set(key, p);
+    if (e.status.trim().toUpperCase() === 'YES') {
+      const s = e.supplier.trim() || '(no supplier)';
+      supplier.set(s, (supplier.get(s) ?? 0) + qtyOf(e.qty));
+    }
+  }
+  return {
+    ...all,
+    people: [...people.values()].sort((a, b) => b.total - a.total),
+    suppliers: [...supplier.entries()].filter(([, q]) => q > 0).sort((a, b) => b[1] - a[1]),
+  };
+}

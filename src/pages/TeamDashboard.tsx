@@ -1,9 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
+import Alert from '@mui/material/Alert';
 import Chip from '@mui/material/Chip';
+import Stack from '@mui/material/Stack';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Grid from '@mui/material/Grid';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
@@ -18,14 +22,19 @@ import FiberNewOutlined from '@mui/icons-material/FiberNewOutlined';
 import PersonOffOutlined from '@mui/icons-material/PersonOffOutlined';
 import ShoppingCartOutlined from '@mui/icons-material/ShoppingCartOutlined';
 import LoyaltyOutlined from '@mui/icons-material/LoyaltyOutlined';
+import AssignmentOutlined from '@mui/icons-material/AssignmentOutlined';
+import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined';
+import HighlightOff from '@mui/icons-material/HighlightOff';
+import ScaleOutlined from '@mui/icons-material/ScaleOutlined';
 import DataWarning from '../components/DataWarning';
 import FilterBar from '../components/FilterBar';
 import KpiTile from '../components/KpiTile';
 import PageHeader from '../components/PageHeader';
 import { useData } from '../data/DataContext';
 import type { ScootRow } from '../lib/analytics';
-import { fmtDate, fmtKg, mkLabel, mkMonth, mkYear } from '../lib/format';
-import { newParties, retention, teamStats, type LostParty, type NewParty, type PersonStat } from '../lib/team';
+import { fmtDate, fmtKg, fmtMT, mkLabel, mkMonth, mkYear } from '../lib/format';
+import { fetchAllEnquiries, type IndentRow } from '../lib/api';
+import { enquiryStats, newParties, retention, teamStats, type EnquiryPerson, type LostParty, type NewParty, type PersonStat } from '../lib/team';
 import { VIZ } from '../theme';
 import { ChartCard } from './Dashboard';
 
@@ -97,12 +106,109 @@ const crrCols: GridColDef<ScootRow>[] = [
   },
 ];
 
+const enqCols: GridColDef<EnquiryPerson>[] = [
+  { field: 'name', headerName: 'Name', width: 140 },
+  { field: 'total', headerName: 'Enquiries', type: 'number', width: 95 },
+  { field: 'yes', headerName: 'YES', type: 'number', width: 70 },
+  { field: 'no', headerName: 'NO', type: 'number', width: 70 },
+  { field: 'pending', headerName: 'Pending', type: 'number', width: 85, valueFormatter: (v: number) => dash(v) },
+  {
+    field: 'yesPct', headerName: 'YES %', type: 'number', width: 85, description: 'YES out of the enquiries that got a YES or NO',
+    valueGetter: (_v, r) => (r.yes + r.no ? pct(r.yes, r.yes + r.no) : null), valueFormatter: (v: number | null) => (v === null ? '–' : `${v}%`),
+  },
+  { field: 'yesQty', headerName: 'YES qty', type: 'number', width: 120, valueFormatter: (v: number) => (v ? fmtKg(v) : '–') },
+];
+
+/**
+ * Surat Indent enquiries of this company's parties: how many got YES / NO, the YES quantity,
+ * per Doer (Sales Co-ordinator) or Sales Person (Marketing Executive), and YES KG per mill.
+ */
+function EnquirySection({ companyId, codes, refMonth, cyFyStart, color }: { companyId: string; codes: Set<string>; refMonth: number; cyFyStart: number; color: string }) {
+  const [list, setList] = useState<IndentRow[] | null>(null);
+  const [err, setErr] = useState('');
+  const [period, setPeriod] = useState<'month' | 'fy'>('month');
+  const [by, setBy] = useState<'doer' | 'salesPerson'>('doer');
+  useEffect(() => {
+    let live = true;
+    setList(null);
+    setErr('');
+    fetchAllEnquiries(companyId).then((x) => live && setList(x), (e: Error) => live && setErr(e.message));
+    return () => { live = false; };
+  }, [companyId]);
+
+  const s = useMemo(() => (list ? enquiryStats(list.filter((e) => codes.has(e.code)), period === 'fy' ? cyFyStart : refMonth, refMonth, by) : null), [list, codes, period, by, refMonth, cyFyStart]);
+  const when = period === 'fy' ? `Apr–${mkLabel(refMonth)}` : mkLabel(refMonth);
+  const decided = s ? s.yes + s.no : 0;
+
+  return (
+    <>
+      <Grid size={12}>
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between', mt: 1 }}>
+          <Box>
+            <Typography variant="h6">Enquiries · Surat Indent</Typography>
+            <Typography variant="caption" color="text.secondary">Order Status YES / NO of the enquiries filed in {when}</Typography>
+          </Box>
+          <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+            <ToggleButtonGroup size="small" exclusive value={period} onChange={(_, v) => v && setPeriod(v)}>
+              <ToggleButton value="month">{mkLabel(refMonth)}</ToggleButton>
+              <ToggleButton value="fy">This FY</ToggleButton>
+            </ToggleButtonGroup>
+            <ToggleButtonGroup size="small" exclusive value={by} onChange={(_, v) => v && setBy(v)}>
+              <ToggleButton value="doer">By Doer</ToggleButton>
+              <ToggleButton value="salesPerson">By Sales Person</ToggleButton>
+            </ToggleButtonGroup>
+          </Stack>
+        </Stack>
+      </Grid>
+      {err ? <Grid size={12}><Alert severity="error">Surat Indent could not be read: {err}</Alert></Grid>
+        : !s ? <Grid size={12}><Typography variant="body2" color="text.secondary">Reading Surat Indent…</Typography></Grid> : (
+        <>
+          <Grid size={{ xs: 6, md: 3 }}>
+            <KpiTile color="primary" icon={<AssignmentOutlined />} label={`Enquiries · ${when}`} value={String(s.total)} sub={`${decided} answered · ${s.pending} pending`} />
+          </Grid>
+          <Grid size={{ xs: 6, md: 3 }}>
+            <KpiTile color="success" icon={<CheckCircleOutlined />} label="YES · order received" value={decided ? `${pct(s.yes, decided)}%` : '–'} sub={`${s.yes} of ${decided} answered`} />
+          </Grid>
+          <Grid size={{ xs: 6, md: 3 }}>
+            <KpiTile color="error" icon={<HighlightOff />} label="NO · order lost" value={decided ? `${pct(s.no, decided)}%` : '–'} sub={`${s.no} of ${decided} answered`} />
+          </Grid>
+          <Grid size={{ xs: 6, md: 3 }}>
+            <KpiTile color="secondary" icon={<ScaleOutlined />} label="YES quantity" value={fmtMT(s.yesQty)} sub={`${fmtKg(s.yesQty)} on ${s.yes} orders`} />
+          </Grid>
+          <Grid size={{ xs: 12, md: 7 }}>
+            <Card sx={{ height: '100%' }}>
+              <Box sx={{ height: Math.max(260, s.people.length * 36 + 110) }}>
+                <DataGrid rows={s.people} columns={enqCols} density="compact" disableRowSelectionOnClick hideFooter showToolbar sx={{ border: 0 }}
+                  slotProps={{ toolbar: { csvOptions: { fileName: `enquiries-${by}-${when}`, utf8WithBom: true } } }}
+                  localeText={{ noRowsLabel: `No enquiry filed in ${when}.` }} />
+              </Box>
+            </Card>
+          </Grid>
+          <Grid size={{ xs: 12, md: 5 }}>
+            <ChartCard title="YES quantity by supplier (MT)" subtitle={when} height={Math.max(200, s.suppliers.slice(0, 10).length * 34 + 40)}>
+              {s.suppliers.length ? (
+                <BarChart
+                  layout="horizontal"
+                  yAxis={[{ scaleType: 'band', data: s.suppliers.slice(0, 10).map(([k]) => (k.length > 24 ? k.slice(0, 23) + '…' : k)), width: 170 }]}
+                  xAxis={[{ valueFormatter: (v: number) => String(Math.round(v / 1000)) }]}
+                  series={[{ data: s.suppliers.slice(0, 10).map(([, q]) => q), label: 'YES qty', color, valueFormatter: (v) => fmtKg(v ?? 0) }]}
+                  hideLegend borderRadius={4} grid={{ vertical: true }} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}
+                />
+              ) : <Typography variant="body2" color="text.secondary">No YES order in {when}.</Typography>}
+            </ChartCard>
+          </Grid>
+        </>
+      )}
+    </>
+  );
+}
+
 /**
  * Team Dashboard: who called how much this month, follow ups, new parties (NBD) and the
  * parties that stopped 3 months ago (CRR). Follows the month picker and the filters.
  */
 export default function TeamDashboard() {
-  const { model, filteredRows, refMonth, salesCors } = useData();
+  const { model, filteredRows, refMonth, salesCors, companyId } = useData();
   const t = useTheme();
   const viz = t.palette.mode === 'dark' ? VIZ.dark : VIZ.light;
   const navigate = useNavigate();
@@ -130,6 +236,7 @@ export default function TeamDashboard() {
   }, [model, filteredRows, refMonth, salesCors]);
 
   if (!model || !d) return null;
+  const codes = new Set(filteredRows.map((r) => r.code));
   const callers = d.people.filter((p) => p.calls > 0);
 
   return (
@@ -185,6 +292,8 @@ export default function TeamDashboard() {
             />
           </ChartCard>
         </Grid>
+
+        <EnquirySection companyId={companyId} codes={codes} refMonth={refMonth} cyFyStart={model.cyFyStart} color={viz.series[0]} />
 
         <Grid size={12}>
           <Card>

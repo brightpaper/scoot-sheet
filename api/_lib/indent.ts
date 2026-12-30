@@ -29,6 +29,7 @@ export interface Enquiry {
   supplier: string;
   qty: string;
   po: string;
+  doer: string; // the Doer Name of the YES / NO step (Sales Co-ordinator)
 }
 
 /** Party names are typed by hand in the indent form: compare without spaces, dots, "(SJAE)" etc. */
@@ -46,11 +47,13 @@ function fmsCols(header: unknown[]) {
   const find = (name: string, from = 0) => h.findIndex((x, i) => i >= from && x === name);
   const status = find('order status');
   if (status < 0) throw new Error('Surat Indent FMS: no "Order Status" column in row 6.');
+  // several steps have a "Doer Name": take the last one before Order Status (the YES / NO step)
+  const doer = h.reduce((a, x, i) => (x === 'doer name' && i < status ? i : a), -1);
   return {
     date: find('timestamp'), eq: find('enquiry no.'), firm: find('firm name'), party: find('party name'),
     required: find('requirement'), salesPerson: find('sales person name'), mode: find('mode of communication'),
     location: find('location'), status, remark: find('remark', status), supplier: find('supplier name', status),
-    qty: find('qty', status), po: find('po no', status),
+    qty: find('qty', status), po: find('po no', status), doer,
   };
 }
 
@@ -73,7 +76,7 @@ export async function readEnquiries(): Promise<Enquiry[]> {
       eq, date: at(r, c.date), firm: at(r, c.firm), party: at(r, c.party), required: at(r, c.required),
       salesPerson: at(r, c.salesPerson), mode: at(r, c.mode), location: at(r, c.location),
       status: at(r, c.status).toUpperCase(), remark: at(r, c.remark), supplier: at(r, c.supplier),
-      qty: at(r, c.qty), po: at(r, c.po),
+      qty: at(r, c.qty), po: at(r, c.po), doer: at(r, c.doer),
     });
   }
   return out;
