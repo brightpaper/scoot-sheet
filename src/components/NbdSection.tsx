@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
@@ -21,7 +20,7 @@ import KpiTile from './KpiTile';
 import { ChartCard } from '../pages/Dashboard';
 import { fetchLeads, type Lead } from '../lib/api';
 import { fmtDate, fmtKg, fmtMT, mkLabel } from '../lib/format';
-import { nbdStats, type LeadRow, type NbdPerson } from '../lib/nbd';
+import { nbdStats, sheetDate, type LeadRow, type NbdPerson } from '../lib/nbd';
 import type { NewParty } from '../lib/team';
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
@@ -42,48 +41,64 @@ const personCols: GridColDef<NbdPerson>[] = [
   { field: 'yesQty', headerName: 'YES qty', type: 'number', width: 115, valueFormatter: (v: number) => (v ? fmtMT(v) : '–') },
 ];
 
-const firstDate = (s: string) => s.slice(0, 10);
+// enquiry date as a real date, so the column sorts by date (not as dd/MM text)
+const dateCol: GridColDef<LeadRow> = {
+  field: 'date', headerName: 'Enquiry', width: 105, type: 'date',
+  valueGetter: (v: string) => sheetDate(v), valueFormatter: (v: Date | null) => (v ? fmtDate(v) : '–'),
+};
+/** Read-only tables: no row hover / cell focus, so nothing looks clickable. */
+const gridSx = {
+  border: 0,
+  '& .MuiDataGrid-row:hover': { bgcolor: 'transparent' },
+  '& .MuiDataGrid-cell:focus, & .MuiDataGrid-cell:focus-within': { outline: 'none' },
+};
+// names are typed by hand in the sheet (some in lower case): show them in capitals like the rest of the app
+const caps = (v: string) => (v ? v.toUpperCase() : '–');
+const ORDER_TEXT: Record<string, string> = { YES: 'YES', NO: 'NO' };
 
 const followCols: GridColDef<LeadRow>[] = [
   { field: 'eq', headerName: 'EQ', width: 80 },
-  { field: 'company', headerName: 'Client', flex: 1.2, minWidth: 190 },
+  { field: 'company', headerName: 'Client', flex: 1.2, minWidth: 200, valueFormatter: caps },
   { field: 'salesPerson', headerName: 'Sales Person', width: 115 },
   { field: 'nextStep', headerName: 'Next step', width: 140 },
   { field: 'nextPlanned', headerName: 'Due', width: 100, type: 'date', valueFormatter: (v: Date | null) => (v ? fmtDate(v) : '–') },
   {
     field: 'overdueDays', headerName: 'Late by', type: 'number', width: 90,
-    renderCell: (p) => (p.value ? <Typography variant="body2" color="error">{p.value} days</Typography> : 'On time'),
+    renderCell: (p) => (p.value ? <Box component="span" sx={{ color: 'error.main' }}>{p.value} days</Box> : 'On time'),
   },
   { field: 'stepsDone', headerName: 'Steps done', type: 'number', width: 95, valueFormatter: (v: number) => `${v} / 5` },
   { field: 'source', headerName: 'Source', width: 100 },
   { field: 'requirement', headerName: 'Requirement', flex: 1, minWidth: 180 },
-  { field: 'date', headerName: 'Enquiry', width: 100, valueFormatter: (v: string) => firstDate(v) },
+  dateCol,
 ];
 
 const allCols: GridColDef<LeadRow>[] = [
   { field: 'eq', headerName: 'EQ', width: 80 },
-  { field: 'date', headerName: 'Enquiry', width: 100, valueFormatter: (v: string) => firstDate(v) },
-  { field: 'company', headerName: 'Client', flex: 1.2, minWidth: 190 },
-  { field: 'location', headerName: 'Location', width: 120 },
+  dateCol,
+  { field: 'company', headerName: 'Client', flex: 1.2, minWidth: 200, valueFormatter: caps },
+  { field: 'location', headerName: 'Location', width: 140, valueFormatter: caps },
   { field: 'salesPerson', headerName: 'Sales Person', width: 115 },
   { field: 'source', headerName: 'Source', width: 100 },
   {
-    field: 'status', headerName: 'Order', width: 100,
-    renderCell: (p) => (p.value ? <Chip size="small" color={p.value === 'YES' ? 'success' : 'error'} variant="outlined" label={p.value} /> : <Chip size="small" label={`Open · ${p.row.nextStep}`} variant="outlined" />),
+    field: 'status', headerName: 'Order', width: 165, description: 'YES / NO from Order follow up; open leads show their next step',
+    valueGetter: (v: string, r) => ORDER_TEXT[v] ?? `Open · ${r.nextStep}`,
+    renderCell: (p) => (p.row.status
+      ? <Chip size="small" color={p.row.status === 'YES' ? 'success' : 'error'} variant="outlined" label={p.row.status} />
+      : <Box component="span" sx={{ color: 'text.secondary' }}>{p.value}</Box>),
   },
   { field: 'qty', headerName: 'QTY (KG)', type: 'number', width: 100, valueGetter: (v: string) => (v ? Number(String(v).replace(/,/g, '')) || null : null) },
-  { field: 'supplier', headerName: 'Supplier', width: 170 },
+  { field: 'supplier', headerName: 'Supplier', flex: 1, minWidth: 200 },
   { field: 'code', headerName: 'Party code', width: 100, description: 'Company Master party of the same name, once the client is added there', valueFormatter: (v: string) => v || '–' },
   { field: 'requirement', headerName: 'Requirement', flex: 1, minWidth: 180 },
 ];
 
 const lostCols: GridColDef<LeadRow>[] = [
   { field: 'eq', headerName: 'EQ', width: 80 },
-  { field: 'company', headerName: 'Client', flex: 1, minWidth: 190 },
+  { field: 'company', headerName: 'Client', flex: 1, minWidth: 200, valueFormatter: caps },
   { field: 'salesPerson', headerName: 'Sales Person', width: 115 },
   { field: 'orderRemark', headerName: 'Why NO', flex: 1.4, minWidth: 220, valueFormatter: (v: string) => v || '(no remark)' },
   { field: 'requirement', headerName: 'Requirement', flex: 1, minWidth: 180 },
-  { field: 'date', headerName: 'Enquiry', width: 100, valueFormatter: (v: string) => firstDate(v) },
+  dateCol,
 ];
 
 const billedCols: GridColDef<NewParty>[] = [
@@ -104,7 +119,6 @@ const billedCols: GridColDef<NewParty>[] = [
 export default function NbdSection({ companyId, inMonths, when, color, billed }: {
   companyId: string; inMonths: (mk: number) => boolean; when: string; color: string; billed: NewParty[];
 }) {
-  const navigate = useNavigate();
   const [leads, setLeads] = useState<Lead[] | null>(null);
   const [err, setErr] = useState('');
   const [tab, setTab] = useState(0);
@@ -181,7 +195,7 @@ export default function NbdSection({ companyId, inMonths, when, color, billed }:
       <Grid size={12}>
         <Card>
           <Box sx={{ height: Math.max(200, s.people.length * 36 + 110) }}>
-            <DataGrid rows={s.people} columns={personCols} density="compact" disableRowSelectionOnClick hideFooter showToolbar sx={{ border: 0 }}
+            <DataGrid rows={s.people} columns={personCols} density="compact" disableRowSelectionOnClick hideFooter showToolbar sx={gridSx}
               slotProps={{ toolbar: { csvOptions: { fileName: `nbd-by-person-${when}`, utf8WithBom: true } } }}
               localeText={{ noRowsLabel: `No new client lead in ${when}.` }} />
           </Box>
@@ -200,25 +214,24 @@ export default function NbdSection({ companyId, inMonths, when, color, billed }:
           </CardContent>
           <Box sx={{ height: 460 }}>
             {tab === 0 && (
-              <DataGrid rows={s.followUps} columns={followCols} density="compact" disableRowSelectionOnClick showToolbar sx={{ border: 0 }}
+              <DataGrid rows={s.followUps} columns={followCols} density="compact" disableRowSelectionOnClick showToolbar sx={gridSx}
                 slotProps={{ toolbar: { csvOptions: { fileName: `nbd-follow-ups-${when}`, utf8WithBom: true } } }}
                 localeText={{ noRowsLabel: 'Every lead has a YES or NO.' }} />
             )}
             {tab === 1 && (
               <DataGrid rows={s.rows} columns={allCols} density="compact" disableRowSelectionOnClick showToolbar
-                onRowClick={(p) => p.row.code && navigate(`/party/${encodeURIComponent(p.row.code)}`)}
                 initialState={{ sorting: { sortModel: [{ field: 'date', sort: 'desc' }] } }}
-                sx={{ border: 0 }} slotProps={{ toolbar: { csvOptions: { fileName: `nbd-leads-${when}`, utf8WithBom: true } } }}
+                sx={gridSx} slotProps={{ toolbar: { csvOptions: { fileName: `nbd-leads-${when}`, utf8WithBom: true } } }}
                 localeText={{ noRowsLabel: `No new client lead in ${when}.` }} />
             )}
             {tab === 2 && (
-              <DataGrid rows={s.lost} columns={lostCols} density="compact" disableRowSelectionOnClick showToolbar sx={{ border: 0 }}
+              <DataGrid rows={s.lost} columns={lostCols} density="compact" disableRowSelectionOnClick showToolbar sx={gridSx}
                 slotProps={{ toolbar: { csvOptions: { fileName: `nbd-lost-${when}`, utf8WithBom: true } } }}
                 localeText={{ noRowsLabel: `No lead lost in ${when}.` }} />
             )}
             {tab === 3 && (
               <DataGrid rows={billed} columns={billedCols} density="compact" disableRowSelectionOnClick showToolbar
-                onRowClick={(p) => navigate(`/party/${encodeURIComponent(String(p.id))}`)} sx={{ border: 0, '& .MuiDataGrid-row': { cursor: 'pointer' } }}
+                sx={gridSx}
                 slotProps={{ toolbar: { csvOptions: { fileName: `nbd-first-bill-${when}`, utf8WithBom: true } } }}
                 localeText={{ noRowsLabel: `No party billed for the first time in ${when}.` }} />
             )}
