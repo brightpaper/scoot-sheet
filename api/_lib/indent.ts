@@ -29,7 +29,7 @@ export interface Enquiry {
   supplier: string;
   qty: string;
   po: string;
-  doer: string; // the Doer Name of the YES / NO step (Sales Co-ordinator)
+  doer: string; // "Doer Name" of the Enquiry Sheet (Sales Co-ordinator); the FMS Doer columns hold the Sales Person
 }
 
 /** Party names are typed by hand in the indent form: compare without spaces, dots, "(SJAE)" etc. */
@@ -47,13 +47,11 @@ function fmsCols(header: unknown[]) {
   const find = (name: string, from = 0) => h.findIndex((x, i) => i >= from && x === name);
   const status = find('order status');
   if (status < 0) throw new Error('Surat Indent FMS: no "Order Status" column in row 6.');
-  // several steps have a "Doer Name": take the last one before Order Status (the YES / NO step)
-  const doer = h.reduce((a, x, i) => (x === 'doer name' && i < status ? i : a), -1);
   return {
     date: find('timestamp'), eq: find('enquiry no.'), firm: find('firm name'), party: find('party name'),
     required: find('requirement'), salesPerson: find('sales person name'), mode: find('mode of communication'),
     location: find('location'), status, remark: find('remark', status), supplier: find('supplier name', status),
-    qty: find('qty', status), po: find('po no', status), doer,
+    qty: find('qty', status), po: find('po no', status),
   };
 }
 
@@ -63,8 +61,33 @@ async function fmsRows(): Promise<unknown[][]> {
   return rows;
 }
 
+/** EQ number -> "Doer Name" from the Enquiry Sheet (column B = EQ, header row 1). Dev: indent-enquiry.json when present. */
+async function doersByEq(): Promise<Map<string, string>> {
+  let rows: unknown[][] = [];
+  try {
+    if (devDir()) {
+      const f = path.join(devDir(), 'indent-enquiry.json');
+      rows = await fs.readFile(f, 'utf8').then((x) => JSON.parse(x) as unknown[][]).catch(() => []);
+    } else {
+      [rows] = await batchGet(INDENT.spreadsheetId, [rangeOf(INDENT.enquiryTab, 'A1:Z')]);
+    }
+  } catch (e) {
+    console.error('Enquiry Sheet Doer Name could not be read:', e);
+  }
+  const m = new Map<string, string>();
+  if (!rows.length) return m;
+  const h = rows[0].map((x) => str(x).toLowerCase());
+  const doer = h.indexOf('doer name');
+  if (doer < 0) return m;
+  for (const r of rows.slice(1)) {
+    const eq = str(r[1]).toUpperCase();
+    if (eq) m.set(eq, str(r[doer]));
+  }
+  return m;
+}
+
 export async function readEnquiries(): Promise<Enquiry[]> {
-  const rows = await fmsRows();
+  const [rows, doers] = await Promise.all([fmsRows(), doersByEq()]);
   if (!rows.length) return [];
   const c = fmsCols(rows[0]);
   const at = (r: unknown[], i: number) => (i >= 0 ? str(r[i]) : '');
@@ -76,7 +99,7 @@ export async function readEnquiries(): Promise<Enquiry[]> {
       eq, date: at(r, c.date), firm: at(r, c.firm), party: at(r, c.party), required: at(r, c.required),
       salesPerson: at(r, c.salesPerson), mode: at(r, c.mode), location: at(r, c.location),
       status: at(r, c.status).toUpperCase(), remark: at(r, c.remark), supplier: at(r, c.supplier),
-      qty: at(r, c.qty), po: at(r, c.po), doer: at(r, c.doer),
+      qty: at(r, c.qty), po: at(r, c.po), doer: doers.get(eq.toUpperCase()) ?? '',
     });
   }
   return out;
