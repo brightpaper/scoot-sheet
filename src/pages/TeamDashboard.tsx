@@ -135,7 +135,7 @@ const enqCols = (by: EnquiryBy): GridColDef<EnquiryPerson>[] => [
  * Surat Indent and Factory enquiries of this company's parties: how many got YES / NO, the YES quantity,
  * per Doer (Sales Co-ordinator) or Sales Person (Marketing Executive), and YES KG per mill.
  */
-function EnquirySection({ companyId, codes, refMonth, cyFyStart, color }: { companyId: string; codes: Set<string>; refMonth: number; cyFyStart: number; color: string }) {
+function EnquirySection({ companyId, codes, refMonth, cyFyStart, palette }: { companyId: string; codes: Set<string>; refMonth: number; cyFyStart: number; palette: string[] }) {
   const [list, setList] = useState<IndentRow[] | null>(null);
   const [err, setErr] = useState('');
   // a month picked here, or 'fy' = April .. the month chosen at the top; follows the top month when that changes
@@ -166,6 +166,9 @@ function EnquirySection({ companyId, codes, refMonth, cyFyStart, color }: { comp
     return [...set].sort((a, b) => b - a);
   }, [list, codes, refMonth]);
   const sourceName = source === 'indent' ? 'Surat Indent' : source === 'factory' ? 'Factory' : 'Surat Indent + Factory';
+  // one colour per party: the 8 categorical slots in order, so the chart shows the top 8 (no colour repeats)
+  const top = s ? s.parties.slice(0, palette.length) : [];
+  const topNames = top.map(([k]) => (k.length > 24 ? k.slice(0, 23) + '…' : k));
   const when = period === 'fy' ? `Apr–${mkLabel(refMonth)}` : mkLabel(period);
   const decided = s ? s.yes + s.no : 0;
 
@@ -174,7 +177,7 @@ function EnquirySection({ companyId, codes, refMonth, cyFyStart, color }: { comp
       <Grid size={12}>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between', mt: 1 }}>
           <Box>
-            <Typography variant="h6">Enquiries · {sourceName}</Typography>
+            <Typography variant="h6">CRR ({sourceName})</Typography>
             <Typography variant="caption" color="text.secondary">Order Status YES / NO of the enquiries filed in {when}</Typography>
           </Box>
           <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
@@ -222,13 +225,13 @@ function EnquirySection({ companyId, codes, refMonth, cyFyStart, color }: { comp
             </Card>
           </Grid>
           <Grid size={{ xs: 12, md: 5 }}>
-            <ChartCard title="YES quantity by party (MT)" subtitle={`${when} · top 10`} height={Math.max(200, s.parties.slice(0, 10).length * 34 + 40)}>
-              {s.parties.length ? (
+            <ChartCard title="YES quantity by party (MT)" subtitle={`${when} · top ${top.length}`} height={Math.max(200, top.length * 34 + 40)}>
+              {top.length ? (
                 <BarChart
                   layout="horizontal"
-                  yAxis={[{ scaleType: 'band', data: s.parties.slice(0, 10).map(([k]) => (k.length > 24 ? k.slice(0, 23) + '…' : k)), width: 170 }]}
+                  yAxis={[{ scaleType: 'band', data: topNames, width: 170, colorMap: { type: 'ordinal', values: topNames, colors: palette } }]}
                   xAxis={[{ valueFormatter: (v: number) => String(Math.round(v / 1000)) }]}
-                  series={[{ data: s.parties.slice(0, 10).map(([, q]) => q), label: 'YES qty', color, valueFormatter: (v) => fmtKg(v ?? 0) }]}
+                  series={[{ data: top.map(([, q]) => q), label: 'YES qty', valueFormatter: (v) => fmtKg(v ?? 0) }]}
                   hideLegend borderRadius={4} grid={{ vertical: true }} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}
                 />
               ) : <Typography variant="body2" color="text.secondary">No YES order in {when}.</Typography>}
@@ -330,7 +333,7 @@ export default function TeamDashboard() {
           </ChartCard>
         </Grid>
 
-        <EnquirySection companyId={companyId} codes={codes} refMonth={refMonth} cyFyStart={model.cyFyStart} color={viz.series[0]} />
+        <EnquirySection companyId={companyId} codes={codes} refMonth={refMonth} cyFyStart={model.cyFyStart} palette={viz.series} />
 
         <Grid size={12}>
           <Card>
