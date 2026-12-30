@@ -263,3 +263,33 @@ export function partyConversion(list: EnquiryLike[], inMonths: (mk: number) => b
   }
   return [...by.values()].sort((a, b) => b.total - a.total || b.yesQty - a.yesQty);
 }
+
+/* ---------- Growth vs last year (sale data, KG and amount) ---------- */
+
+export interface GrowthRow { id: string; name: string; ly: number; cy: number; lyAmt: number; cyAmt: number }
+
+/**
+ * April .. `end` of this FY against the same months of last FY, for the parties given:
+ * the total and per Sales Co-ordinator or Marketing Executive (blank = "Not assigned").
+ */
+export function growth(rows: ScootRow[], partyMonthly: Map<string, Map<number, MonthQA>>, cyFyStart: number, end: number, by: 'salesCor' | 'coordinator') {
+  const total: GrowthRow = { id: 'all', name: 'All', ly: 0, cy: 0, lyAmt: 0, cyAmt: 0 };
+  const people = new Map<string, GrowthRow>();
+  for (const r of rows) {
+    const pm = partyMonthly.get(r.code);
+    if (!pm) continue;
+    const name = (by === 'salesCor' ? r.salesCor : r.coordinator) || NOT_ASSIGNED;
+    const p = people.get(name) ?? { id: name, name, ly: 0, cy: 0, lyAmt: 0, cyAmt: 0 };
+    for (const [k, v] of pm) {
+      const cy = k >= cyFyStart && k <= end;
+      const ly = k >= cyFyStart - 12 && k <= end - 12;
+      if (!cy && !ly) continue;
+      const q = v.qty > 0 ? v.qty : 0;
+      const a = v.amount > 0 ? v.amount : 0;
+      if (cy) { p.cy += q; p.cyAmt += a; total.cy += q; total.cyAmt += a; }
+      else { p.ly += q; p.lyAmt += a; total.ly += q; total.lyAmt += a; }
+    }
+    people.set(name, p);
+  }
+  return { total, people: [...people.values()].filter((p) => p.ly || p.cy).sort((a, b) => b.cy - a.cy) };
+}

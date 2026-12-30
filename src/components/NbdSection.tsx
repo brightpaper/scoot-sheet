@@ -144,6 +144,7 @@ export default function NbdSection({ companyId, inMonths, when, palette, billed,
   const decided = s.yes + s.no;
   const funnelMax = Math.max(1, s.total);
   const srcTop = s.sources.slice(0, 8);
+  const plcTop = s.places.slice(0, 8);
 
   return (
     <>
@@ -178,12 +179,12 @@ export default function NbdSection({ companyId, inMonths, when, palette, billed,
       <Grid size={{ xs: 12, md: 5 }}>
         <TopQtyChart title="YES quantity by client (MT)" when={when} items={yesByClient} palette={palette} empty={`No YES order in ${when}.`} />
       </Grid>
-      <Grid size={{ xs: 12, md: 6 }}>
+      <Grid size={{ xs: 12, md: 6, lg: 4 }}>
         <ChartCard title="Lead funnel" subtitle={`${when} · how far the new clients got`} height={s.funnel.length * 36 + 40}>
           <BarChart
             layout="horizontal"
             yAxis={[{ scaleType: 'band', data: s.funnel.map(([k]) => k), width: 130, colorMap: { type: 'ordinal', values: s.funnel.map(([k]) => k), colors: palette } }]}
-            xAxis={[{ tickMinStep: 1, min: 0, max: funnelMax * 1.25 }]}
+            xAxis={[{ tickMinStep: 1, min: 0, max: funnelMax * 1.5 }]}
             series={[{
               data: s.funnel.map(([, n]) => n), label: 'Leads', valueFormatter: (v) => `${v} leads`,
               barLabel: (item) => `${item.value} · ${pct(item.value ?? 0, funnelMax)}%`, barLabelPlacement: 'outside',
@@ -193,16 +194,33 @@ export default function NbdSection({ companyId, inMonths, when, palette, billed,
           />
         </ChartCard>
       </Grid>
-      <Grid size={{ xs: 12, md: 6 }}>
+      <Grid size={{ xs: 12, md: 6, lg: 4 }}>
         <ChartCard title="Where the leads came from" subtitle={`${when} · leads, and how many said YES`} height={Math.max(200, srcTop.length * 36 + 40)}>
           {srcTop.length ? (
             <BarChart
               layout="horizontal"
               yAxis={[{ scaleType: 'band', data: srcTop.map(([k]) => short(k)), width: 110, colorMap: { type: 'ordinal', values: srcTop.map(([k]) => short(k)), colors: palette } }]}
-              xAxis={[{ tickMinStep: 1, min: 0, max: Math.max(1, srcTop[0][1].leads) * 1.3 }]}
+              xAxis={[{ tickMinStep: 1, min: 0, max: Math.max(1, srcTop[0][1].leads) * 1.55 }]}
               series={[{
                 data: srcTop.map(([, v]) => v.leads), label: 'Leads', valueFormatter: (v) => `${v} leads`,
                 barLabel: (item) => `${item.value} · ${srcTop[item.dataIndex]?.[1].yes ?? 0} YES`, barLabelPlacement: 'outside',
+              }]}
+              hideLegend borderRadius={4} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}
+              sx={{ '& text[class*="MuiBarLabel"]': { fontSize: 11, fill: (t) => t.palette.text.secondary } }}
+            />
+          ) : <Typography variant="body2" color="text.secondary">No lead in {when}.</Typography>}
+        </ChartCard>
+      </Grid>
+      <Grid size={{ xs: 12, md: 6, lg: 4 }}>
+        <ChartCard title="Leads by location" subtitle={`${when} · leads and YES, by city / area`} height={Math.max(200, plcTop.length * 36 + 40)}>
+          {plcTop.length ? (
+            <BarChart
+              layout="horizontal"
+              yAxis={[{ scaleType: 'band', data: plcTop.map(([k]) => short(k)), width: 110, colorMap: { type: 'ordinal', values: plcTop.map(([k]) => short(k)), colors: palette } }]}
+              xAxis={[{ tickMinStep: 1, min: 0, max: Math.max(1, plcTop[0][1].leads) * 1.55 }]}
+              series={[{
+                data: plcTop.map(([, v]) => v.leads), label: 'Leads', valueFormatter: (v) => `${v} leads`,
+                barLabel: (item) => `${item.value} · ${plcTop[item.dataIndex]?.[1].yes ?? 0} YES`, barLabelPlacement: 'outside',
               }]}
               hideLegend borderRadius={4} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}
               sx={{ '& text[class*="MuiBarLabel"]': { fontSize: 11, fill: (t) => t.palette.text.secondary } }}

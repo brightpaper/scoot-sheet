@@ -15,6 +15,7 @@ import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
 import MonthMultiSelect, { monthsLabel } from '../components/MonthMultiSelect';
 import NbdSection from '../components/NbdSection';
+import GrowthSection from '../components/GrowthSection';
 import { useTheme } from '@mui/material/styles';
 import { BarChart } from '@mui/x-charts/BarChart';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
@@ -425,6 +426,7 @@ export default function TeamDashboard() {
 
         {view === 'crr' && (<>
           <EnquirySection companyId={companyId} codes={codes} inMonths={inMonths} when={when} palette={viz.series} trendMonths={fy} />
+          <GrowthSection rows={filteredRows} partyMonthly={model.partyMonthly} cyFyStart={model.cyFyStart} refMonth={refMonth} maxMonth={model.maxMonth} />
           <Grid size={{ xs: 12, md: 6 }}>
             <KpiTile color="warning" icon={<LoyaltyOutlined />} label={`Customer retention · Apr–${mkLabel(refMonth)}`} value={d.crr.base ? `${pct(d.crr.retained, d.crr.base)}%` : '–'}
               sub={`${d.crr.retained} of ${d.crr.base} last-FY parties bought again · ${d.crr.lost.length} lost (${fmtMT(d.crr.lost.reduce((a, l) => a + l.lyQty, 0))} last FY)`} onClick={() => openList(0)} hint="Show the lost parties" />

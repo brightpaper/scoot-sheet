@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CallRow, MonthQA, ScootRow } from './analytics';
-import { enquiryStats, enquiryTrend, newParties, partyConversion, retention, teamStats } from './team';
+import { enquiryStats, enquiryTrend, growth, newParties, partyConversion, retention, teamStats } from './team';
 
 const row = (code: string, x: Partial<ScootRow> = {}): ScootRow => ({
   code, name: code, coordinator: 'LOKESH', salesCor: 'SALESCO01', callsThisMonth: 0, calls: [], cyFytdQty: 0,
@@ -92,5 +92,22 @@ describe('enquiry trend and party conversion', () => {
     const [a, b] = partyConversion(list, () => true);
     expect(a).toMatchObject({ name: 'A', total: 3, yes: 2, no: 1, yesQty: 1500, lastMk: nov + 1, lastDate: '06/12/2026' });
     expect(b).toMatchObject({ name: 'B', total: 1, pending: 1 });
+  });
+});
+
+describe('growth', () => {
+  const fy = 2026 * 12 + 3;
+  const q = (k: number, qty: number, amount = 0): [number, MonthQA] => [k, { monthKey: k, qty, amount }];
+  it('compares April..end with the same months last year, per person', () => {
+    const pm = new Map<string, Map<number, MonthQA>>([
+      ['A', new Map([q(fy - 12, 100, 1000), q(fy - 12 + 5, 999), q(fy + 1, 150, 1800), q(fy + 6, 7)])],
+      ['B', new Map([q(fy - 11, 50)])],
+    ]);
+    const g = growth([row('A', { salesCor: 'SALESCO01' }), row('B', { salesCor: '' })], pm, fy, fy + 2, 'salesCor');
+    expect(g.total).toMatchObject({ ly: 150, cy: 150, lyAmt: 1000, cyAmt: 1800 });
+    expect(g.people).toEqual([
+      expect.objectContaining({ name: 'SALESCO01', ly: 100, cy: 150 }),
+      expect.objectContaining({ name: 'Not assigned', ly: 50, cy: 0 }),
+    ]);
   });
 });
