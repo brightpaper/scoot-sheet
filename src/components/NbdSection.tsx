@@ -11,7 +11,6 @@ import PersonAddAltOutlined from '@mui/icons-material/PersonAddAltOutlined';
 import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined';
 import ScaleOutlined from '@mui/icons-material/ScaleOutlined';
 import HourglassBottomOutlined from '@mui/icons-material/HourglassBottomOutlined';
-import FiberNewOutlined from '@mui/icons-material/FiberNewOutlined';
 import BadgeOutlined from '@mui/icons-material/BadgeOutlined';
 import KpiTile from './KpiTile';
 import FoldCard, { readOnlyGridSx } from './FoldCard';
@@ -148,22 +147,19 @@ export default function NbdSection({ companyId, inMonths, when, color, palette, 
 
   return (
     <>
-      <Grid size={{ xs: 6, md: 4, xl: 2 }}>
+      <Grid size={{ xs: 6, md: 4, xl: 'grow' }}>
         <KpiTile color="primary" icon={<PersonAddAltOutlined />} label={`New client enquiries · ${when}`} value={String(s.total)} sub={`${s.open} open · ${decided} decided`} />
       </Grid>
-      <Grid size={{ xs: 6, md: 4, xl: 2 }}>
+      <Grid size={{ xs: 6, md: 4, xl: 'grow' }}>
         <KpiTile color="success" icon={<CheckCircleOutlined />} label="Converted · YES" value={decided ? `${pct(s.yes, decided)}%` : '–'} sub={`${s.yes} YES · ${s.no} NO`} />
       </Grid>
-      <Grid size={{ xs: 6, md: 4, xl: 2 }}>
+      <Grid size={{ xs: 6, md: 4, xl: 'grow' }}>
         <KpiTile color="secondary" icon={<ScaleOutlined />} label="YES quantity" value={fmtMT(s.yesQty)} sub={`${fmtKg(s.yesQty)} on ${s.yes} orders`} />
       </Grid>
-      <Grid size={{ xs: 6, md: 4, xl: 2 }}>
+      <Grid size={{ xs: 6, md: 4, xl: 'grow' }}>
         <KpiTile color="error" icon={<HourglassBottomOutlined />} label="Next step overdue" value={String(s.overdue)} sub={`of ${s.open} open leads`} onClick={() => openList(0)} hint="Show the follow ups" />
       </Grid>
-      <Grid size={{ xs: 6, md: 4, xl: 2 }}>
-        <KpiTile color="info" icon={<FiberNewOutlined />} label="First bill · sale data" value={String(billed.length)} sub={`first ever bill in ${when}`} onClick={() => openList(3)} hint="Show the parties" />
-      </Grid>
-      <Grid size={{ xs: 6, md: 4, xl: 2 }}>
+      <Grid size={{ xs: 6, md: 4, xl: 'grow' }}>
         <KpiTile color="warning" icon={<BadgeOutlined />} label="YES · not in Company Master" value={String(s.notInMaster)} sub="party code still to be made" onClick={() => openList(1)} hint="Show all leads" />
       </Grid>
 
