@@ -243,6 +243,21 @@ function EnquirySection({ companyId, codes, inMonths, when, palette, trendMonths
           <Grid size={{ xs: 6, md: 3 }}>
             <KpiTile color="secondary" icon={<ScaleOutlined />} label="YES quantity" value={fmtMT(s.yesQty)} sub={`${fmtKg(s.yesQty)} on ${s.yes} orders`} />
           </Grid>
+          <Grid size={12}>
+            <ChartCard title="Enquiries by month" subtitle={`This FY · YES, NO and still pending · ${sourceName}`} height={240}>
+              <BarChart
+                xAxis={[{ scaleType: 'band', data: trend.map((p) => mkLabel(p.mk)), categoryGapRatio: 0.45 }]}
+                yAxis={[{ tickMinStep: 1, width: 40 }]}
+                series={[
+                  { data: trend.map((p) => p.yes), label: 'YES', stack: 'e', color: VIZ.status.good, valueFormatter: (v) => `${v} YES` },
+                  { data: trend.map((p) => p.no), label: 'NO', stack: 'e', color: VIZ.status.critical, valueFormatter: (v) => `${v} NO` },
+                  { data: trend.map((p) => p.pending), label: 'Pending', stack: 'e', color: VIZ.status.neutral, valueFormatter: (v) => `${v} pending` },
+                ]}
+                borderRadius={4} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}
+                slotProps={{ legend: { position: { vertical: 'top', horizontal: 'end' } } }}
+              />
+            </ChartCard>
+          </Grid>
           <Grid size={{ xs: 12, md: 7 }}>
             <Card sx={{ height: '100%' }}>
               <Box sx={{ height: Math.max(260, s.people.length * (by === 'both' ? 36 : 64) + 110) }}>
@@ -272,21 +287,6 @@ function EnquirySection({ companyId, codes, inMonths, when, palette, trendMonths
             </ChartCard>
           </Grid>
 
-          <Grid size={12}>
-            <ChartCard title="Enquiries by month" subtitle={`This FY · YES, NO and still pending · ${sourceName}`} height={240}>
-              <BarChart
-                xAxis={[{ scaleType: 'band', data: trend.map((p) => mkLabel(p.mk)), categoryGapRatio: 0.45 }]}
-                yAxis={[{ tickMinStep: 1, width: 40 }]}
-                series={[
-                  { data: trend.map((p) => p.yes), label: 'YES', stack: 'e', color: VIZ.status.good, valueFormatter: (v) => `${v} YES` },
-                  { data: trend.map((p) => p.no), label: 'NO', stack: 'e', color: VIZ.status.critical, valueFormatter: (v) => `${v} NO` },
-                  { data: trend.map((p) => p.pending), label: 'Pending', stack: 'e', color: VIZ.status.neutral, valueFormatter: (v) => `${v} pending` },
-                ]}
-                borderRadius={4} grid={{ horizontal: true }} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}
-                slotProps={{ legend: { position: { vertical: 'top', horizontal: 'end' } } }}
-              />
-            </ChartCard>
-          </Grid>
 
           <Grid size={12}>
             <FoldCard open={showLists} onOpen={setShowLists} tab={tab} onTab={setTab} tabs={[
