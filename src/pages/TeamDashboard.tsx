@@ -109,6 +109,10 @@ const crrCols: GridColDef<ScootRow>[] = [
 const enqCols = (by: EnquiryBy): GridColDef<EnquiryPerson>[] => [
   { field: 'name', headerName: by === 'salesPerson' ? 'Marketing Executive' : 'Sales Co-ordinator', width: 150 },
   ...(by === 'both' ? [{ field: 'exec', headerName: 'Marketing Executive', width: 150 } as GridColDef<EnquiryPerson>] : []),
+  ...(by === 'both' ? [] : [{
+    field: 'others', headerName: by === 'doer' ? 'Sales Person (enquiries)' : 'Doer (enquiries)', flex: 1, minWidth: 260,
+    description: by === 'doer' ? 'Marketing Executives on these enquiries, with how many each' : 'Sales Co-ordinators who handled these enquiries, with how many each',
+  } as GridColDef<EnquiryPerson>]),
   { field: 'total', headerName: 'Enquiries', type: 'number', width: 95 },
   { field: 'yes', headerName: 'YES', type: 'number', width: 70 },
   { field: 'no', headerName: 'NO', type: 'number', width: 70 },
@@ -177,21 +181,21 @@ function EnquirySection({ companyId, codes, refMonth, cyFyStart, color }: { comp
           <Grid size={{ xs: 6, md: 3 }}>
             <KpiTile color="secondary" icon={<ScaleOutlined />} label="YES quantity" value={fmtMT(s.yesQty)} sub={`${fmtKg(s.yesQty)} on ${s.yes} orders`} />
           </Grid>
-          <Grid size={{ xs: 12, md: 7 }}>
-            <Card sx={{ height: '100%' }}>
-              <Box sx={{ height: Math.max(260, s.people.length * 36 + 110) }}>
+          <Grid size={12}>
+            <Card>
+              <Box sx={{ height: Math.max(220, s.people.length * 36 + 110) }}>
                 <DataGrid rows={s.people} columns={enqCols(by)} density="compact" disableRowSelectionOnClick hideFooter showToolbar sx={{ border: 0 }}
                   slotProps={{ toolbar: { csvOptions: { fileName: `enquiries-${by}-${when}`, utf8WithBom: true } } }}
                   localeText={{ noRowsLabel: `No enquiry filed in ${when}.` }} />
               </Box>
             </Card>
           </Grid>
-          <Grid size={{ xs: 12, md: 5 }}>
+          <Grid size={12}>
             <ChartCard title="YES quantity by supplier (MT)" subtitle={when} height={Math.max(200, s.suppliers.slice(0, 10).length * 34 + 40)}>
               {s.suppliers.length ? (
                 <BarChart
                   layout="horizontal"
-                  yAxis={[{ scaleType: 'band', data: s.suppliers.slice(0, 10).map(([k]) => (k.length > 24 ? k.slice(0, 23) + '…' : k)), width: 170 }]}
+                  yAxis={[{ scaleType: 'band', data: s.suppliers.slice(0, 10).map(([k]) => (k.length > 34 ? k.slice(0, 33) + '…' : k)), width: 240 }]}
                   xAxis={[{ valueFormatter: (v: number) => String(Math.round(v / 1000)) }]}
                   series={[{ data: s.suppliers.slice(0, 10).map(([, q]) => q), label: 'YES qty', color, valueFormatter: (v) => fmtKg(v ?? 0) }]}
                   hideLegend borderRadius={4} grid={{ vertical: true }} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}

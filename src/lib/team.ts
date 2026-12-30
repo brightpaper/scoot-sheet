@@ -169,7 +169,11 @@ const qtyOf = (s: string) => {
 };
 
 export interface EnquiryTotals { total: number; yes: number; no: number; pending: number; yesQty: number }
-export interface EnquiryPerson extends EnquiryTotals { id: string; name: string; exec?: string }
+export interface EnquiryPerson extends EnquiryTotals {
+  id: string; name: string; exec?: string;
+  /** The other role's names on these enquiries, most first: "Narendra 20, Suresh 15". */
+  others: string;
+}
 export type EnquiryBy = 'doer' | 'salesPerson' | 'both';
 
 const blankTotals = (): EnquiryTotals => ({ total: 0, yes: 0, no: 0, pending: 0, yesQty: 0 });
@@ -190,6 +194,7 @@ export function enquiryStats(list: EnquiryLike[], from: number, to: number, by: 
   const all = blankTotals();
   const people = new Map<string, EnquiryPerson>();
   const supplier = new Map<string, number>();
+  const others = new Map<string, Map<string, number>>();
   for (const e of list) {
     const mk = enquiryMonth(e.date);
     if (mk === null || mk < from || mk > to) continue;
@@ -199,13 +204,20 @@ export function enquiryStats(list: EnquiryLike[], from: number, to: number, by: 
     const name = by === 'salesPerson' ? sp : doer;
     const exec = by === 'both' ? sp : undefined;
     const key = (exec === undefined ? name : `${name}|${exec}`).toUpperCase();
-    const p = people.get(key) ?? { id: key, name, ...(exec === undefined ? {} : { exec }), ...blankTotals() };
+    const p = people.get(key) ?? { id: key, name, ...(exec === undefined ? {} : { exec }), others: '', ...blankTotals() };
     add(p, e);
     people.set(key, p);
+    const o = by === 'salesPerson' ? doer : sp;
+    const oc = others.get(key) ?? new Map<string, number>();
+    oc.set(o, (oc.get(o) ?? 0) + 1);
+    others.set(key, oc);
     if (e.status.trim().toUpperCase() === 'YES') {
       const s = e.supplier.trim() || '(no supplier)';
       supplier.set(s, (supplier.get(s) ?? 0) + qtyOf(e.qty));
     }
+  }
+  for (const [key, p] of people) {
+    p.others = [...(others.get(key) ?? [])].sort((a, b) => b[1] - a[1]).map(([n, c]) => `${n} ${c}`).join(', ');
   }
   return {
     ...all,
