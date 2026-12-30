@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
@@ -316,7 +316,19 @@ export default function TeamDashboard() {
   const [by, setBy] = useState<EnquiryBy>('doer');
   // the lost / stopped lists start folded away
   const [showLists, setShowLists] = useState(false);
-  const openList = (i: number) => { setCrrTab(i); setShowLists(true); };
+  // a tile opens its list and brings it into view, just under the frozen header
+  const listRef = useRef<HTMLDivElement>(null);
+  const stickyRef = useRef<HTMLDivElement>(null);
+  const openList = (i: number) => {
+    setCrrTab(i); setShowLists(true);
+    requestAnimationFrame(() => {
+      const el = listRef.current;
+      if (!el) return;
+      const sticky = stickyRef.current;
+      const covered = sticky && getComputedStyle(sticky).position === 'sticky' ? sticky.getBoundingClientRect().bottom : 64;
+      window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - covered - 8, behavior: 'smooth' });
+    });
+  };
 
   // months picked for CRR / NBD: one or more; back to the top month whenever that changes
   const [months, setMonths] = useState<number[]>([refMonth]);
@@ -365,7 +377,7 @@ export default function TeamDashboard() {
   return (
     <Box>
       {/* frozen on desktop: title, view / months, filters (and the CRR switches) stay while the rest scrolls */}
-      <Box sx={{
+      <Box ref={stickyRef} sx={{
         position: { md: 'sticky' }, top: { md: 64 }, zIndex: 3, bgcolor: 'background.default',
         mx: { md: -3 }, px: { md: 3 }, mt: { md: -3 }, pt: { md: 3 }, mb: 2,
         borderBottom: { md: 1 }, borderColor: { md: 'divider' },
@@ -498,6 +510,7 @@ export default function TeamDashboard() {
             </Grid>
           </>)}
           <Grid size={12}>
+            <Box ref={listRef} />
             <FoldCard open={showLists} onOpen={setShowLists} tab={crrTab} onTab={setCrrTab} height={480} tabs={[
               <Box component="span">Lost parties <Chip size="small" label={d.crr.lost.length} sx={{ ml: 0.5 }} /></Box>,
               <Box component="span">Stopped 3 months <Chip size="small" label={d.stopped.length} sx={{ ml: 0.5 }} /></Box>,
