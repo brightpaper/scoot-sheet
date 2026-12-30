@@ -225,3 +225,41 @@ export function enquiryStats(list: EnquiryLike[], inMonths: (mk: number) => bool
     parties: [...party.entries()].filter(([, q]) => q > 0).sort((a, b) => b[1] - a[1]),
   };
 }
+
+/* ---------- CRR enquiry analysis: month trend, party conversion, pending age ---------- */
+
+export interface TrendPoint { mk: number; yes: number; no: number; pending: number }
+
+/** YES / NO / pending enquiries per month, for the months given (oldest first). */
+export function enquiryTrend(list: EnquiryLike[], months: number[]): TrendPoint[] {
+  const by = new Map(months.map((mk) => [mk, { mk, yes: 0, no: 0, pending: 0 }]));
+  for (const e of list) {
+    const mk = enquiryMonth(e.date);
+    const p = mk === null ? undefined : by.get(mk);
+    if (!p) continue;
+    const s = e.status.trim().toUpperCase();
+    if (s === 'YES') p.yes++; else if (s === 'NO') p.no++; else p.pending++;
+  }
+  return [...by.values()].sort((a, b) => a.mk - b.mk);
+}
+
+export interface PartyConversion extends EnquiryTotals { id: string; name: string; lastDate: string; lastMk: number }
+
+/**
+ * Per party: enquiries in the months picked, YES / NO / pending, YES KG and the latest enquiry.
+ * Sorted by enquiries, so a party that keeps asking but rarely says YES stands out.
+ */
+export function partyConversion(list: EnquiryLike[], inMonths: (mk: number) => boolean): PartyConversion[] {
+  const by = new Map<string, PartyConversion>();
+  for (const e of list) {
+    const mk = enquiryMonth(e.date);
+    if (mk === null || !inMonths(mk)) continue;
+    const name = (e.partyName || e.party).trim() || '(no party)';
+    const key = e.code || name.toUpperCase();
+    const p = by.get(key) ?? { id: key, name, lastDate: '', lastMk: -1, ...blankTotals() };
+    add(p, e);
+    if (mk >= p.lastMk) { p.lastMk = mk; p.lastDate = e.date; }
+    by.set(key, p);
+  }
+  return [...by.values()].sort((a, b) => b.total - a.total || b.yesQty - a.yesQty);
+}

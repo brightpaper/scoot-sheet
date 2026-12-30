@@ -1,19 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
-import CardContent from '@mui/material/CardContent';
 import Alert from '@mui/material/Alert';
 import Chip from '@mui/material/Chip';
 import Stack from '@mui/material/Stack';
-import Button from '@mui/material/Button';
-import ExpandMore from '@mui/icons-material/ExpandMore';
-import ExpandLess from '@mui/icons-material/ExpandLess';
+import FoldCard, { readOnlyGridSx } from '../components/FoldCard';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Grid from '@mui/material/Grid';
-import Tab from '@mui/material/Tab';
-import Tabs from '@mui/material/Tabs';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
@@ -39,8 +34,9 @@ import PageHeader from '../components/PageHeader';
 import { useData } from '../data/DataContext';
 import type { ScootRow } from '../lib/analytics';
 import { fmtDate, fmtKg, fmtMT, mkLabel, mkMonth, mkYear } from '../lib/format';
+import { sheetDate } from '../lib/nbd';
 import { fetchAllEnquiries, type IndentRow } from '../lib/api';
-import { enquiryStats, newParties, retention, teamStats, type EnquiryBy, type EnquiryPerson, type LostParty, type PersonStat } from '../lib/team';
+import { enquiryMonth, enquiryStats, enquiryTrend, newParties, partyConversion, type PartyConversion, retention, teamStats, type EnquiryBy, type EnquiryPerson, type LostParty, type PersonStat } from '../lib/team';
 import { VIZ } from '../theme';
 import { ChartCard } from './Dashboard';
 
@@ -125,11 +121,56 @@ const enqCols = (by: EnquiryBy): GridColDef<EnquiryPerson>[] => [
   { field: 'yesQty', headerName: 'YES qty', type: 'number', width: 115, valueFormatter: (v: number) => (v ? fmtKg(v) : '–') },
 ];
 
+type EnqRow = IndentRow & { id: string; when: Date | null };
+const srcName = (v?: string) => (v === 'factory' ? 'Factory' : 'Surat Indent');
+const enqDateCol: GridColDef<EnqRow> = { field: 'when', headerName: 'Enquiry', width: 105, type: 'date', valueFormatter: (v: Date | null) => (v ? fmtDate(v) : '–') };
+
+const pendingCols: GridColDef<EnqRow & { waiting: number }>[] = [
+  { field: 'eq', headerName: 'EQ', width: 90 },
+  enqDateCol as GridColDef<EnqRow & { waiting: number }>,
+  {
+    field: 'waiting', headerName: 'Waiting', type: 'number', width: 95, description: 'Days since the enquiry, still no YES / NO',
+    renderCell: (p) => <Box component="span" sx={{ color: p.value > 3 ? 'error.main' : 'text.primary' }}>{p.value} days</Box>,
+  },
+  { field: 'partyName', headerName: 'Party', flex: 1.2, minWidth: 210, valueGetter: (v: string, r) => v || r.party },
+  { field: 'source', headerName: 'Sheet', width: 110, valueGetter: (v?: string) => srcName(v) },
+  { field: 'doer', headerName: 'Doer', width: 110 },
+  { field: 'salesPerson', headerName: 'Sales Person', width: 115 },
+  { field: 'required', headerName: 'Requirement', flex: 1, minWidth: 180 },
+  { field: 'qty', headerName: 'QTY asked', type: 'number', width: 100, valueGetter: (v: string) => (v ? Number(String(v).replace(/,/g, '')) || null : null) },
+];
+
+const noCols: GridColDef<EnqRow>[] = [
+  { field: 'eq', headerName: 'EQ', width: 90 },
+  enqDateCol,
+  { field: 'partyName', headerName: 'Party', flex: 1, minWidth: 210, valueGetter: (v: string, r) => v || r.party },
+  { field: 'remark', headerName: 'Why NO (remark)', flex: 1.4, minWidth: 240, valueFormatter: (v: string) => v || '(no remark)' },
+  { field: 'source', headerName: 'Sheet', width: 110, valueGetter: (v?: string) => srcName(v) },
+  { field: 'doer', headerName: 'Doer', width: 110 },
+  { field: 'salesPerson', headerName: 'Sales Person', width: 115 },
+  { field: 'required', headerName: 'Requirement', flex: 1, minWidth: 180 },
+];
+
+const partyConvCols: GridColDef<PartyConversion>[] = [
+  { field: 'name', headerName: 'Party', flex: 1.3, minWidth: 220 },
+  { field: 'total', headerName: 'Enquiries', type: 'number', width: 95 },
+  { field: 'yes', headerName: 'YES', type: 'number', width: 70 },
+  { field: 'no', headerName: 'NO', type: 'number', width: 70 },
+  { field: 'pending', headerName: 'Pending', type: 'number', width: 85, valueFormatter: (v: number) => dash(v) },
+  {
+    field: 'yesPct', headerName: 'YES %', type: 'number', width: 85, description: 'YES out of the enquiries that got a YES or NO',
+    valueGetter: (_v, r) => (r.yes + r.no ? pct(r.yes, r.yes + r.no) : null),
+    renderCell: (p) => (p.value === null ? '–' : <Box component="span" sx={{ color: p.value < 50 ? 'error.main' : 'text.primary' }}>{p.value}%</Box>),
+  },
+  { field: 'yesQty', headerName: 'YES qty', type: 'number', width: 115, valueFormatter: (v: number) => (v ? fmtMT(v) : '–') },
+  { field: 'lastMk', headerName: 'Last enquiry', width: 110, valueFormatter: (v: number) => (v >= 0 ? mkLabel(v) : '–') },
+];
+
 /**
  * Surat Indent and Factory enquiries of this company's parties: how many got YES / NO, the YES quantity,
  * per Doer (Sales Co-ordinator) or Sales Person (Marketing Executive), and YES KG per mill.
  */
-function EnquirySection({ companyId, codes, inMonths, when, palette }: { companyId: string; codes: Set<string>; inMonths: (mk: number) => boolean; when: string; palette: string[] }) {
+function EnquirySection({ companyId, codes, inMonths, when, palette, trendMonths }: { companyId: string; codes: Set<string>; inMonths: (mk: number) => boolean; when: string; palette: string[]; trendMonths: number[] }) {
   const [list, setList] = useState<IndentRow[] | null>(null);
   const [err, setErr] = useState('');
   const [by, setBy] = useState<EnquiryBy>('doer');
@@ -144,9 +185,20 @@ function EnquirySection({ companyId, codes, inMonths, when, palette }: { company
     return () => { live = false; };
   }, [companyId]);
 
-  const s = useMemo(() => (list
-    ? enquiryStats(list.filter((e) => codes.has(e.code) && (source === 'all' || (e.source ?? 'indent') === source)), inMonths, by)
-    : null), [list, codes, source, inMonths, by]);
+  const [tab, setTab] = useState(0);
+  const [showLists, setShowLists] = useState(false);
+  const mine = useMemo(() => (list ?? []).filter((e) => codes.has(e.code) && (source === 'all' || (e.source ?? 'indent') === source)), [list, codes, source]);
+  const s = useMemo(() => (list ? enquiryStats(mine, inMonths, by) : null), [list, mine, inMonths, by]);
+  const trend = useMemo(() => enquiryTrend(mine, trendMonths), [mine, trendMonths]);
+  const a = useMemo(() => {
+    const today = new Date();
+    const picked = mine.filter((e) => { const mk = enquiryMonth(e.date); return mk !== null && inMonths(mk); })
+      .map((e) => ({ ...e, id: `${e.source ?? 'indent'}:${e.eq}`, when: sheetDate(e.date) }));
+    const pending = picked.filter((e) => !e.status).map((e) => ({ ...e, waiting: e.when ? Math.max(0, Math.floor((today.getTime() - e.when.getTime()) / 86_400_000)) : 0 }))
+      .sort((x, y) => y.waiting - x.waiting);
+    const no = picked.filter((e) => e.status === 'NO');
+    return { pending, no, parties: partyConversion(mine, inMonths) };
+  }, [mine, inMonths]);
   const sourceName = source === 'indent' ? 'Surat Indent' : source === 'factory' ? 'Factory' : 'Surat Indent + Factory';
   // one colour per party: the 8 categorical slots in order, so the chart shows the top 8 (no colour repeats)
   const top = s ? s.parties.slice(0, palette.length) : [];
@@ -195,7 +247,7 @@ function EnquirySection({ companyId, codes, inMonths, when, palette }: { company
             <Card sx={{ height: '100%' }}>
               <Box sx={{ height: Math.max(260, s.people.length * (by === 'both' ? 36 : 64) + 110) }}>
                 <DataGrid rows={s.people} columns={enqCols(by)} getRowHeight={() => 'auto'} density="compact" disableRowSelectionOnClick hideFooter showToolbar
-                  sx={{ border: 0, '& .MuiDataGrid-cell': { display: 'flex', alignItems: 'center' } }}
+                  sx={{ ...readOnlyGridSx, '& .MuiDataGrid-cell': { display: 'flex', alignItems: 'center' } }}
                   slotProps={{ toolbar: { csvOptions: { fileName: `enquiries-${by}-${when}`, utf8WithBom: true } } }}
                   localeText={{ noRowsLabel: `No enquiry filed in ${when}.` }} />
               </Box>
@@ -219,6 +271,46 @@ function EnquirySection({ companyId, codes, inMonths, when, palette }: { company
               ) : <Typography variant="body2" color="text.secondary">No YES order in {when}.</Typography>}
             </ChartCard>
           </Grid>
+
+          <Grid size={12}>
+            <ChartCard title="Enquiries by month" subtitle={`This FY · YES, NO and still pending · ${sourceName}`} height={240}>
+              <BarChart
+                xAxis={[{ scaleType: 'band', data: trend.map((p) => mkLabel(p.mk)), categoryGapRatio: 0.45 }]}
+                yAxis={[{ tickMinStep: 1, width: 40 }]}
+                series={[
+                  { data: trend.map((p) => p.yes), label: 'YES', stack: 'e', color: VIZ.status.good, valueFormatter: (v) => `${v} YES` },
+                  { data: trend.map((p) => p.no), label: 'NO', stack: 'e', color: VIZ.status.critical, valueFormatter: (v) => `${v} NO` },
+                  { data: trend.map((p) => p.pending), label: 'Pending', stack: 'e', color: VIZ.status.neutral, valueFormatter: (v) => `${v} pending` },
+                ]}
+                borderRadius={4} grid={{ horizontal: true }} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}
+                slotProps={{ legend: { position: { vertical: 'top', horizontal: 'end' } } }}
+              />
+            </ChartCard>
+          </Grid>
+
+          <Grid size={12}>
+            <FoldCard open={showLists} onOpen={setShowLists} tab={tab} onTab={setTab} tabs={[
+              <Box component="span">Pending enquiries <Chip size="small" label={a.pending.length} sx={{ ml: 0.5 }} /></Box>,
+              <Box component="span">Why NO <Chip size="small" label={a.no.length} sx={{ ml: 0.5 }} /></Box>,
+              <Box component="span">Party conversion <Chip size="small" label={a.parties.length} sx={{ ml: 0.5 }} /></Box>,
+            ]}>
+              {tab === 0 && (
+                <DataGrid rows={a.pending} columns={pendingCols} density="compact" disableRowSelectionOnClick showToolbar sx={readOnlyGridSx}
+                  slotProps={{ toolbar: { csvOptions: { fileName: `crr-pending-${when}`, utf8WithBom: true } } }}
+                  localeText={{ noRowsLabel: `Every enquiry of ${when} has a YES or NO.` }} />
+              )}
+              {tab === 1 && (
+                <DataGrid rows={a.no} columns={noCols} density="compact" disableRowSelectionOnClick showToolbar sx={readOnlyGridSx}
+                  slotProps={{ toolbar: { csvOptions: { fileName: `crr-why-no-${when}`, utf8WithBom: true } } }}
+                  localeText={{ noRowsLabel: `No enquiry said NO in ${when}.` }} />
+              )}
+              {tab === 2 && (
+                <DataGrid rows={a.parties} columns={partyConvCols} density="compact" disableRowSelectionOnClick showToolbar sx={readOnlyGridSx}
+                  slotProps={{ toolbar: { csvOptions: { fileName: `crr-party-conversion-${when}`, utf8WithBom: true } } }}
+                  localeText={{ noRowsLabel: `No enquiry in ${when}.` }} />
+              )}
+            </FoldCard>
+          </Grid>
         </>
       )}
     </>
@@ -240,17 +332,14 @@ export default function TeamDashboard() {
   const { model, filteredRows, refMonth, salesCors, companyId } = useData();
   const t = useTheme();
   const viz = t.palette.mode === 'dark' ? VIZ.dark : VIZ.light;
-  const navigate = useNavigate();
   // the view lives in the address (#/team?view=nbd) so a link opens it
   const [params, setParams] = useSearchParams();
   const view: View = VIEWS.some((v) => v.id === params.get('view')) ? (params.get('view') as View) : 'calls';
   const setView = (v: View) => setParams(v === 'calls' ? {} : { view: v }, { replace: true });
   const [crrTab, setCrrTab] = useState(0);
-  // the lost / stopped lists fold away; the choice is remembered on this device
-  const [showLists, setShowLists] = useState(() => localStorage.getItem('team.crrLists') !== 'hide');
-  const toggleLists = (v: boolean) => { setShowLists(v); localStorage.setItem('team.crrLists', v ? 'show' : 'hide'); };
-  const openList = (i: number) => { setCrrTab(i); toggleLists(true); };
-  const open = (code: string) => navigate(`/party/${encodeURIComponent(code)}`);
+  // the lost / stopped lists start folded away
+  const [showLists, setShowLists] = useState(false);
+  const openList = (i: number) => { setCrrTab(i); setShowLists(true); };
 
   // months picked for CRR / NBD: one or more; back to the top month whenever that changes
   const [months, setMonths] = useState<number[]>([refMonth]);
@@ -353,7 +442,7 @@ export default function TeamDashboard() {
           <Grid size={12}>
             <Card>
               <Box sx={{ height: 480 }}>
-                <DataGrid rows={d.people} columns={personCols} density="compact" disableRowSelectionOnClick showToolbar sx={{ border: 0 }}
+                <DataGrid rows={d.people} columns={personCols} density="compact" disableRowSelectionOnClick showToolbar sx={readOnlyGridSx}
                   slotProps={{ toolbar: { csvOptions: { fileName: `team-${mkLabel(refMonth)}`, utf8WithBom: true } } }} />
               </Box>
             </Card>
@@ -364,43 +453,31 @@ export default function TeamDashboard() {
         </>)}
 
         {view === 'crr' && (<>
-          <EnquirySection companyId={companyId} codes={codes} inMonths={inMonths} when={when} palette={viz.series} />
+          <EnquirySection companyId={companyId} codes={codes} inMonths={inMonths} when={when} palette={viz.series} trendMonths={fy} />
           <Grid size={{ xs: 12, md: 6 }}>
             <KpiTile color="warning" icon={<LoyaltyOutlined />} label={`Customer retention · Apr–${mkLabel(refMonth)}`} value={d.crr.base ? `${pct(d.crr.retained, d.crr.base)}%` : '–'}
-              sub={`${d.crr.retained} of ${d.crr.base} last-FY parties bought again · ${d.crr.lost.length} lost`} onClick={() => openList(0)} hint="Show the lost parties" />
+              sub={`${d.crr.retained} of ${d.crr.base} last-FY parties bought again · ${d.crr.lost.length} lost (${fmtMT(d.crr.lost.reduce((a, l) => a + l.lyQty, 0))} last FY)`} onClick={() => openList(0)} hint="Show the lost parties" />
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <KpiTile color="error" icon={<PersonOffOutlined />} label="Stopped 3 months" value={String(d.stopped.length)}
               sub={`last order 4 months back · ${d.stopped.filter((r) => r.callsThisMonth > 0).length} called this month`} onClick={() => openList(1)} hint="Show the parties" />
           </Grid>
           <Grid size={12}>
-            <Card>
-              <CardContent sx={{ pb: showLists ? 0 : undefined }}>
-                <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
-                  <Tabs value={crrTab} onChange={(_, v) => openList(v)} variant="scrollable" allowScrollButtonsMobile sx={{ minWidth: 0 }}>
-                    <Tab label={<Box component="span">Lost parties <Chip size="small" label={d.crr.lost.length} sx={{ ml: 0.5 }} /></Box>} />
-                    <Tab label={<Box component="span">Stopped 3 months <Chip size="small" label={d.stopped.length} sx={{ ml: 0.5 }} /></Box>} />
-                  </Tabs>
-                  <Button size="small" onClick={() => toggleLists(!showLists)} endIcon={showLists ? <ExpandLess /> : <ExpandMore />} sx={{ flexShrink: 0 }}>
-                    {showLists ? 'Hide' : 'Show'}
-                  </Button>
-                </Stack>
-              </CardContent>
-              {showLists && <Box sx={{ height: 480 }}>
-                {crrTab === 0 && (
-                  <DataGrid rows={d.crr.lost} columns={lostCols} density="compact" disableRowSelectionOnClick showToolbar
-                    onRowClick={(p) => open(String(p.id))} sx={{ border: 0, '& .MuiDataGrid-row': { cursor: 'pointer' } }}
-                    slotProps={{ toolbar: { csvOptions: { fileName: `crr-lost-${mkLabel(refMonth)}`, utf8WithBom: true } } }}
-                    localeText={{ noRowsLabel: 'Every party of last year has bought again.' }} />
-                )}
-                {crrTab === 1 && (
-                  <DataGrid rows={d.stopped} columns={crrCols} getRowId={(r) => r.code} density="compact" disableRowSelectionOnClick showToolbar
-                    onRowClick={(p) => open(String(p.id))} sx={{ border: 0, '& .MuiDataGrid-row': { cursor: 'pointer' } }}
-                    slotProps={{ toolbar: { csvOptions: { fileName: `stopped-3-months-${mkLabel(refMonth)}`, utf8WithBom: true } } }}
-                    localeText={{ noRowsLabel: 'No party stopped exactly 3 months ago.' }} />
-                )}
-              </Box>}
-            </Card>
+            <FoldCard open={showLists} onOpen={setShowLists} tab={crrTab} onTab={setCrrTab} height={480} tabs={[
+              <Box component="span">Lost parties <Chip size="small" label={d.crr.lost.length} sx={{ ml: 0.5 }} /></Box>,
+              <Box component="span">Stopped 3 months <Chip size="small" label={d.stopped.length} sx={{ ml: 0.5 }} /></Box>,
+            ]}>
+              {crrTab === 0 && (
+                <DataGrid rows={d.crr.lost} columns={lostCols} density="compact" disableRowSelectionOnClick showToolbar sx={readOnlyGridSx}
+                  slotProps={{ toolbar: { csvOptions: { fileName: `crr-lost-${mkLabel(refMonth)}`, utf8WithBom: true } } }}
+                  localeText={{ noRowsLabel: 'Every party of last year has bought again.' }} />
+              )}
+              {crrTab === 1 && (
+                <DataGrid rows={d.stopped} columns={crrCols} getRowId={(r) => r.code} density="compact" disableRowSelectionOnClick showToolbar sx={readOnlyGridSx}
+                  slotProps={{ toolbar: { csvOptions: { fileName: `stopped-3-months-${mkLabel(refMonth)}`, utf8WithBom: true } } }}
+                  localeText={{ noRowsLabel: 'No party stopped exactly 3 months ago.' }} />
+              )}
+            </FoldCard>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
               Enquiries: Surat Indent and the Factory FMS, by enquiry date, for the months picked. Customer retention: of the parties that bought last financial year,
               how many bought again this year up to {mkLabel(refMonth)}. Stopped 3 months: last order 4 months back, nothing since (same as the NBD of CRR page).

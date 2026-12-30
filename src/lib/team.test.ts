@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CallRow, MonthQA, ScootRow } from './analytics';
-import { enquiryStats, newParties, retention, teamStats } from './team';
+import { enquiryStats, enquiryTrend, newParties, partyConversion, retention, teamStats } from './team';
 
 const row = (code: string, x: Partial<ScootRow> = {}): ScootRow => ({
   code, name: code, coordinator: 'LOKESH', salesCor: 'SALESCO01', callsThisMonth: 0, calls: [], cyFytdQty: 0,
@@ -77,5 +77,20 @@ describe('enquiryStats', () => {
     expect(both.every((p) => p.exec === 'Suresh')).toBe(true);
     expect(both.map((p) => p.name).sort()).toEqual(s.people.map((p) => p.name).sort());
     expect(enquiryStats(list, (m) => m === dec || m === dec - 1, 'salesPerson').people).toEqual([expect.objectContaining({ name: 'Suresh', total: 5, yesQty: 34999 })]);
+  });
+});
+
+describe('enquiry trend and party conversion', () => {
+  const e = (date: string, status: string, party: string, qty = '') =>
+    ({ eq: 'EQ', date, status, qty, party, salesPerson: 'Suresh', code: party });
+  const nov = 2026 * 12 + 10;
+  const list = [e('05/12/2026', 'YES', 'A', '1000'), e('06/12/2026', 'NO', 'A'), e('07/11/2026', '', 'B'), e('08/11/2026', 'YES', 'A', '500')];
+  it('counts YES / NO / pending per month', () => {
+    expect(enquiryTrend(list, [nov, nov + 1])).toEqual([{ mk: nov, yes: 1, no: 0, pending: 1 }, { mk: nov + 1, yes: 1, no: 1, pending: 0 }]);
+  });
+  it('sums each party, latest enquiry kept', () => {
+    const [a, b] = partyConversion(list, () => true);
+    expect(a).toMatchObject({ name: 'A', total: 3, yes: 2, no: 1, yesQty: 1500, lastMk: nov + 1, lastDate: '06/12/2026' });
+    expect(b).toMatchObject({ name: 'B', total: 1, pending: 1 });
   });
 });
