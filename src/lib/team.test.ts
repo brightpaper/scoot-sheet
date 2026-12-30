@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CallRow, MonthQA, ScootRow } from './analytics';
-import { enquiryStats, enquiryTrend, newParties, partyConversion, retention, teamStats } from './team';
+import { dndOrders, enquiryStats, enquiryTrend, newParties, partyConversion, retention, teamStats } from './team';
 
 const row = (code: string, x: Partial<ScootRow> = {}): ScootRow => ({
   code, name: code, coordinator: 'LOKESH', salesCor: 'SALESCO01', callsThisMonth: 0, calls: [], cyFytdQty: 0,
@@ -92,5 +92,27 @@ describe('enquiry trend and party conversion', () => {
     const [a, b] = partyConversion(list, () => true);
     expect(a).toMatchObject({ name: 'A', total: 3, yes: 2, no: 1, yesQty: 1500, lastMk: nov + 1, lastDate: '06/12/2026' });
     expect(b).toMatchObject({ name: 'B', total: 1, pending: 1 });
+  });
+});
+
+describe('dndOrders', () => {
+  it('lists Do Not Deal parties that still got bills, by KG this FY', () => {
+    const fy = 2026 * 12 + 3; // Apr-26
+    const q = (k: number, qty: number, amount = 0): [number, MonthQA] => [k, { monthKey: k, qty, amount }];
+    const pm = new Map<string, Map<number, MonthQA>>([
+      ['A', new Map([q(fy - 2, 100), q(fy + 1, 50, 5000), q(fy + 6, 30, 3000)])],
+      ['B', new Map([q(fy - 6, 400)])],
+      ['C', new Map([q(fy - 30, 10)])],
+      ['D', new Map([q(fy + 2, 200, 9000), q(fy + 9, 99)])],
+    ]);
+    const s = dndOrders([row('A'), row('B'), row('C'), row('D', { salesCor: 'DEV' })], pm, fy - 12, fy, fy + 6, (k) => k === fy + 1);
+    expect(s.parties.map((p) => [p.code, p.cyQty, p.lyQty, p.monthsCy, p.recent])).toEqual([
+      ['D', 200, 0, 1, false], ['A', 80, 100, 2, true], ['B', 0, 400, 0, false],
+    ]);
+    expect(s).toMatchObject({ total: 4, cyParties: 2, lyParties: 2, recent: 1, cyQty: 280, cyAmt: 17000 });
+    expect(s.parties.find((p) => p.code === 'A')!.pickedQty).toBe(50);
+    expect(s.byMonth).toHaveLength(7);
+    expect(s.byMonth[1]).toEqual({ mk: fy + 1, qty: 50, parties: 1 });
+    expect(s.byPerson).toEqual([['DEV', 1, 200], ['SALESCO01', 1, 80]]);
   });
 });

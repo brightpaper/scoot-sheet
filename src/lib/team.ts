@@ -153,6 +153,82 @@ export function retention(rows: ScootRow[], partyMonthly: Map<string, Map<number
   return { base, retained, lost: lost.sort((a, b) => b.lyQty - a.lyQty), byPerson };
 }
 
+export interface DndOrder {
+  id: string;
+  code: string;
+  name: string;
+  cyQty: number; // KG this financial year, up to the top month
+  cyAmt: number;
+  lyQty: number; // KG last financial year
+  pickedQty: number; // KG in the months picked on the page
+  monthsCy: number; // months with a bill this FY
+  lastMonth: number | null; // month of the newest bill (<= the top month)
+  recent: boolean; // billed in the top month or the month before: still being served
+  salesCor: string;
+  coordinator: string;
+  lastCall: string;
+}
+
+export interface DndSummary {
+  total: number; // Do Not Deal parties in scope
+  parties: DndOrder[]; // those with any bill last FY or this FY, most KG this FY first
+  cyParties: number; // billed this FY
+  lyParties: number; // billed last FY
+  recent: number; // billed in the top month or the month before
+  cyQty: number;
+  cyAmt: number;
+  byMonth: { mk: number; qty: number; parties: number }[]; // this FY, April .. top month
+  byPerson: [string, number, number][]; // [Sales Co-ordinator (else Marketing Executive), parties billed this FY, KG], most KG first
+}
+
+/**
+ * Do Not Deal parties that still get bills. They are left out of retention and every other
+ * count, so this is the only place their sales show up.
+ */
+export function dndOrders(rows: ScootRow[], partyMonthly: Map<string, Map<number, MonthQA>>, lyFyStart: number, cyFyStart: number, refMonth: number,
+  inMonths: (mk: number) => boolean, fmtCall: (r: ScootRow) => string = () => ''): DndSummary {
+  const parties: DndOrder[] = [];
+  const months = new Map<number, { qty: number; codes: Set<string> }>();
+  for (let k = cyFyStart; k <= refMonth; k++) months.set(k, { qty: 0, codes: new Set() });
+  const people = new Map<string, [number, number]>();
+  for (const r of rows) {
+    const pm = partyMonthly.get(r.code);
+    if (!pm) continue;
+    let ly = 0, cy = 0, amt = 0, picked = 0, n = 0, last: number | null = null;
+    for (const [k, v] of pm) {
+      if (!(v.qty > 0) || k > refMonth) continue;
+      if (k >= lyFyStart && k < cyFyStart) ly += v.qty;
+      if (k >= cyFyStart) {
+        cy += v.qty; amt += v.amount || 0; n++;
+        const m = months.get(k);
+        if (m) { m.qty += v.qty; m.codes.add(r.code); }
+      }
+      if (inMonths(k)) picked += v.qty;
+      if (last === null || k > last) last = k;
+    }
+    if (!(ly > 0) && !(cy > 0)) continue;
+    if (cy > 0) {
+      const who = assigneeOf(r) || NOT_ASSIGNED;
+      const p = people.get(who) ?? [0, 0];
+      p[0]++; p[1] += cy;
+      people.set(who, p);
+    }
+    parties.push({
+      id: r.code, code: r.code, name: r.name, cyQty: cy, cyAmt: amt, lyQty: ly, pickedQty: picked, monthsCy: n, lastMonth: last,
+      recent: last !== null && last >= refMonth - 1, salesCor: r.salesCor, coordinator: r.coordinator, lastCall: fmtCall(r),
+    });
+  }
+  parties.sort((a, b) => b.cyQty - a.cyQty || b.lyQty - a.lyQty);
+  const cyRows = parties.filter((p) => p.cyQty > 0);
+  return {
+    total: rows.length, parties,
+    cyParties: cyRows.length, lyParties: parties.filter((p) => p.lyQty > 0).length, recent: parties.filter((p) => p.recent).length,
+    cyQty: cyRows.reduce((a, p) => a + p.cyQty, 0), cyAmt: cyRows.reduce((a, p) => a + p.cyAmt, 0),
+    byMonth: [...months].map(([mk, m]) => ({ mk, qty: m.qty, parties: m.codes.size })),
+    byPerson: [...people].map(([name, [n, q]]) => [name, n, q] as [string, number, number]).sort((a, b) => b[2] - a[2]),
+  };
+}
+
 /* ---------- Surat Indent enquiries (Order Status YES / NO) ---------- */
 
 export interface EnquiryLike { eq: string; date: string; status: string; qty: string; party: string; partyName?: string; salesPerson: string; doer?: string; code: string }

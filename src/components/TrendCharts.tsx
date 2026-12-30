@@ -46,8 +46,8 @@ export function MonthTrendChart({ title, what, trend, pendingLabel = 'Pending', 
 }
 
 /** Top names by KG, one colour each (the 8 palette slots, so at most 8 bars), MT at the end of each bar. */
-export function TopQtyChart({ title, when, items, palette, empty }: {
-  title: string; when: string; items: [string, number][]; palette: string[]; empty: string;
+export function TopQtyChart({ title, when, items, palette, empty, label = 'YES qty' }: {
+  title: string; when: string; items: [string, number][]; palette: string[]; empty: string; label?: string;
 }) {
   const top = items.slice(0, palette.length);
   const names = top.map(([k]) => (k.length > 24 ? k.slice(0, 23) + '…' : k));
@@ -60,7 +60,7 @@ export function TopQtyChart({ title, when, items, palette, empty }: {
           // room after the longest bar for its label (labels are clipped to the plot area)
           xAxis={[{ valueFormatter: (v: number) => String(Math.round(v / 1000)), max: (top[0]?.[1] ?? 0) * 1.55 }]}
           series={[{
-            data: top.map(([, q]) => q), label: 'YES qty', valueFormatter: (v) => fmtKg(v ?? 0),
+            data: top.map(([, q]) => q), label, valueFormatter: (v) => fmtKg(v ?? 0),
             barLabel: (item) => fmtMT(item.value ?? 0), barLabelPlacement: 'outside',
           }]}
           hideLegend borderRadius={4} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}

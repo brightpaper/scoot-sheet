@@ -28,16 +28,17 @@ import AssignmentOutlined from '@mui/icons-material/AssignmentOutlined';
 import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined';
 import HighlightOff from '@mui/icons-material/HighlightOff';
 import ScaleOutlined from '@mui/icons-material/ScaleOutlined';
+import BlockOutlined from '@mui/icons-material/BlockOutlined';
 import DataWarning from '../components/DataWarning';
 import FilterBar from '../components/FilterBar';
 import KpiTile from '../components/KpiTile';
 import PageHeader from '../components/PageHeader';
 import { useData } from '../data/DataContext';
 import type { ScootRow } from '../lib/analytics';
-import { fmtDate, fmtKg, fmtMT, mkLabel, mkMonth, mkYear } from '../lib/format';
+import { fmtDate, fmtINR, fmtKg, fmtMT, mkLabel, mkMonth, mkYear } from '../lib/format';
 import { sheetDate } from '../lib/nbd';
 import { fetchAllEnquiries, fetchLeads, type IndentRow } from '../lib/api';
-import { enquiryMonth, enquiryStats, enquiryTrend, newParties, partyConversion, type PartyConversion, retention, teamStats, type EnquiryBy, type EnquiryPerson, type LostParty, type PersonStat } from '../lib/team';
+import { dndOrders, type DndOrder, enquiryMonth, enquiryStats, enquiryTrend, newParties, partyConversion, type PartyConversion, retention, teamStats, type EnquiryBy, type EnquiryPerson, type LostParty, type PersonStat } from '../lib/team';
 import { VIZ } from '../theme';
 import { ChartCard } from './Dashboard';
 
@@ -84,6 +85,23 @@ const lostCols: GridColDef<LostParty>[] = [
   },
 ];
 
+const dndCols = (when: string, refMonth: number): GridColDef<DndOrder>[] => [
+  { field: 'name', headerName: 'Party', flex: 1.3, minWidth: 220 },
+  { field: 'code', headerName: 'Code', width: 90 },
+  { field: 'cyQty', headerName: 'Qty this FY', type: 'number', width: 120, valueFormatter: (v: number) => (v ? fmtKg(v) : '–') },
+  { field: 'cyAmt', headerName: 'Amount this FY', type: 'number', width: 135, valueFormatter: (v: number) => (v ? fmtINR(v) : '–') },
+  { field: 'monthsCy', headerName: 'Months billed', type: 'number', width: 115, description: 'Months of this financial year with a bill', valueFormatter: (v: number) => dash(v) },
+  {
+    field: 'lastMonth', headerName: 'Last bill', width: 120, description: `Red: billed in ${mkLabel(refMonth - 1)} or ${mkLabel(refMonth)}, still being served`,
+    valueFormatter: (v: number | null) => (v === null ? '–' : mkLabel(v)),
+    renderCell: (p) => (p.value === null ? '–' : <Box component="span" sx={{ color: p.row.recent ? 'error.main' : undefined, fontWeight: p.row.recent ? 600 : undefined }}>{mkLabel(p.value)}</Box>),
+  },
+  { field: 'pickedQty', headerName: `Qty · ${when}`, type: 'number', width: 140, valueFormatter: (v: number) => (v ? fmtKg(v) : '–') },
+  { field: 'lyQty', headerName: 'Qty last FY', type: 'number', width: 120, valueFormatter: (v: number) => (v ? fmtKg(v) : '–') },
+  { field: 'salesCor', headerName: 'Sales Co-ordinator', width: 150 },
+  { field: 'coordinator', headerName: 'Marketing Executive', width: 160 },
+  { field: 'lastCall', headerName: 'Last call', flex: 1, minWidth: 200, renderCell: (p) => p.value || '–' },
+];
 
 const crrCols: GridColDef<ScootRow>[] = [
   { field: 'name', headerName: 'Party', flex: 1.3, minWidth: 220 },
@@ -284,7 +302,7 @@ const VIEWS: { id: View; label: string }[] = [
 ];
 
 export default function TeamDashboard() {
-  const { model, data, filteredRows, refMonth, salesCors, companyId } = useData();
+  const { model, data, filteredRows, dndRows, refMonth, salesCors, companyId } = useData();
   // start reading both enquiry sheets and the NBD leads at once, so switching the view is instant
   useEffect(() => { fetchAllEnquiries(companyId).catch(() => {}); fetchLeads(companyId).catch(() => {}); }, [companyId, data]);
   const t = useTheme();
@@ -335,6 +353,9 @@ export default function TeamDashboard() {
     for (const c of model.calls) if (c.monthKey === refMonth && c.date && codes.has(c.code)) perDay[c.date.getDate() - 1]++;
     return { people, calls, calledParties, overdue, orders, nbdAll, crr, stopped, perDay };
   }, [model, filteredRows, refMonth, salesCors, options]);
+  // Do Not Deal parties are left out of everything above; this is where their bills show
+  const dnd = useMemo(() => (model ? dndOrders(dndRows, model.partyMonthly, model.lyFyStart, model.cyFyStart, refMonth, inMonths,
+    (r) => (r.lastCall ? `${fmtDate(r.lastCall.date)} · ${r.lastCall.outcome}` : '')) : null), [model, dndRows, refMonth, inMonths]);
   const billed = useMemo(() => (d ? d.nbdAll.filter((n) => picked.has(n.firstMonth)) : []), [d, picked]);
 
   if (!model || !d) return null;
@@ -440,18 +461,51 @@ export default function TeamDashboard() {
 
         {view === 'crr' && (<>
           <EnquirySection companyId={companyId} codes={codes} inMonths={inMonths} when={when} palette={viz.series} trendMonths={fy} source={source} by={by} version={data} />
-          <Grid size={{ xs: 12, md: 6 }}>
+          <Grid size={{ xs: 12, md: 4 }}>
             <KpiTile color="warning" icon={<LoyaltyOutlined />} label={`Customer retention · Apr–${mkLabel(refMonth)}`} value={d.crr.base ? `${pct(d.crr.retained, d.crr.base)}%` : '–'}
               sub={`${d.crr.retained} of ${d.crr.base} last-FY parties bought again · ${d.crr.lost.length} lost (${fmtMT(d.crr.lost.reduce((a, l) => a + l.lyQty, 0))} last FY)`} onClick={() => openList(0)} hint="Show the lost parties" />
           </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
+          <Grid size={{ xs: 12, md: 4 }}>
             <KpiTile color="error" icon={<PersonOffOutlined />} label="Stopped 3 months" value={String(d.stopped.length)}
               sub={`last order 4 months back · ${d.stopped.filter((r) => r.callsThisMonth > 0).length} called this month`} onClick={() => openList(1)} hint="Show the parties" />
           </Grid>
+          {dnd && (
+            <Grid size={{ xs: 12, md: 4 }}>
+              <KpiTile color="secondary" icon={<BlockOutlined />} label="Do Not Deal · still billed" value={String(dnd.cyParties)}
+                sub={`of ${dnd.total} Do Not Deal parties, this FY · ${fmtMT(dnd.cyQty)} · ${dnd.recent} billed in ${mkLabel(refMonth - 1)}–${mkLabel(refMonth)}`}
+                onClick={() => openList(2)} hint="Show the parties" />
+            </Grid>
+          )}
+          {dnd && dnd.cyParties > 0 && (<>
+            <Grid size={{ xs: 12, md: 4 }}>
+              <ChartCard title="Do Not Deal · bills by month (MT)" subtitle={`This FY · ${fmtMT(dnd.cyQty)} · ${fmtINR(dnd.cyAmt)}`} height={260}>
+                <BarChart
+                  xAxis={[{ scaleType: 'band', data: dnd.byMonth.map((m) => mkLabel(m.mk)), categoryGapRatio: 0.3, disableTicks: true }]}
+                  yAxis={[{ position: 'none', min: 0, max: Math.max(1, ...dnd.byMonth.map((m) => m.qty)) * 1.2 }]}
+                  series={[{
+                    data: dnd.byMonth.map((m) => m.qty), label: 'Billed', color: viz.series[0],
+                    valueFormatter: (v, { dataIndex }) => `${fmtKg(v ?? 0)} · ${dnd.byMonth[dataIndex].parties} parties`,
+                    barLabel: (item) => (item.value ? (item.value / 1000).toFixed(item.value >= 10000 ? 0 : 1) : null), barLabelPlacement: 'outside',
+                  }]}
+                  hideLegend borderRadius={4} margin={{ left: 8, right: 8, top: 8, bottom: 0 }}
+                  sx={{ '& text[class*="MuiBarLabel"]': { fontSize: 11, fill: (th) => th.palette.text.secondary } }}
+                />
+              </ChartCard>
+            </Grid>
+            <Grid size={{ xs: 12, md: 4 }}>
+              <TopQtyChart title="Do Not Deal · by party (MT)" when="This FY" label="Billed" palette={viz.series} empty="No bill this FY."
+                items={dnd.parties.filter((p) => p.cyQty > 0).map((p) => [p.name, p.cyQty])} />
+            </Grid>
+            <Grid size={{ xs: 12, md: 4 }}>
+              <TopQtyChart title="Do Not Deal · by Sales Co-ordinator (MT)" when="This FY · (parties)" label="Billed" palette={viz.series} empty="No bill this FY."
+                items={dnd.byPerson.map(([n, c, q]) => [`${n} (${c})`, q])} />
+            </Grid>
+          </>)}
           <Grid size={12}>
             <FoldCard open={showLists} onOpen={setShowLists} tab={crrTab} onTab={setCrrTab} height={480} tabs={[
               <Box component="span">Lost parties <Chip size="small" label={d.crr.lost.length} sx={{ ml: 0.5 }} /></Box>,
               <Box component="span">Stopped 3 months <Chip size="small" label={d.stopped.length} sx={{ ml: 0.5 }} /></Box>,
+              <Box component="span">Do Not Deal · billed <Chip size="small" label={dnd?.parties.length ?? 0} sx={{ ml: 0.5 }} /></Box>,
             ]}>
               {crrTab === 0 && (
                 <DataGrid rows={d.crr.lost} columns={lostCols} density="compact" disableRowSelectionOnClick showToolbar sx={readOnlyGridSx}
@@ -463,10 +517,16 @@ export default function TeamDashboard() {
                   slotProps={{ toolbar: { csvOptions: { fileName: `stopped-3-months-${mkLabel(refMonth)}`, utf8WithBom: true } } }}
                   localeText={{ noRowsLabel: 'No party stopped exactly 3 months ago.' }} />
               )}
+              {crrTab === 2 && dnd && (
+                <DataGrid rows={dnd.parties} columns={dndCols(when, refMonth)} density="compact" disableRowSelectionOnClick showToolbar sx={readOnlyGridSx}
+                  slotProps={{ toolbar: { csvOptions: { fileName: `do-not-deal-billed-${mkLabel(refMonth)}`, utf8WithBom: true } } }}
+                  localeText={{ noRowsLabel: 'No Do Not Deal party got a bill last FY or this FY.' }} />
+              )}
             </FoldCard>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
               Enquiries: Surat Indent and the Factory FMS, by enquiry date, for the months picked. Customer retention: of the parties that bought last financial year,
               how many bought again this year up to {mkLabel(refMonth)}. Stopped 3 months: last order 4 months back, nothing since (same as the NBD of CRR page).
+              Do Not Deal parties are left out of retention and every other count; the Do Not Deal tile and list show the ones that still got bills (last FY or this FY).
             </Typography>
           </Grid>
         </>)}
