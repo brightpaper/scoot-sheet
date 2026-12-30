@@ -230,9 +230,14 @@ function EnquirySection({ companyId, codes, refMonth, cyFyStart, palette }: { co
                 <BarChart
                   layout="horizontal"
                   yAxis={[{ scaleType: 'band', data: topNames, width: 170, colorMap: { type: 'ordinal', values: topNames, colors: palette } }]}
-                  xAxis={[{ valueFormatter: (v: number) => String(Math.round(v / 1000)) }]}
-                  series={[{ data: top.map(([, q]) => q), label: 'YES qty', valueFormatter: (v) => fmtKg(v ?? 0) }]}
+                  // room after the longest bar for its KG label (labels are clipped to the plot area)
+                  xAxis={[{ valueFormatter: (v: number) => String(Math.round(v / 1000)), max: (top[0]?.[1] ?? 0) * 1.55 }]}
+                  series={[{
+                    data: top.map(([, q]) => q), label: 'YES qty', valueFormatter: (v) => fmtKg(v ?? 0),
+                    barLabel: (item) => fmtKg(item.value ?? 0), barLabelPlacement: 'outside', // KG at the end of each bar
+                  }]}
                   hideLegend borderRadius={4} grid={{ vertical: true }} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}
+                  sx={{ '& text[class*="MuiBarLabel"]': { fontSize: 11, fill: (t) => t.palette.text.secondary } }}
                 />
               ) : <Typography variant="body2" color="text.secondary">No YES order in {when}.</Typography>}
             </ChartCard>
