@@ -190,6 +190,7 @@ function EnquirySection({ companyId, codes, inMonths, when, palette, trendMonths
   const mine = useMemo(() => (list ?? []).filter((e) => codes.has(e.code) && (source === 'all' || (e.source ?? 'indent') === source)), [list, codes, source]);
   const s = useMemo(() => (list ? enquiryStats(mine, inMonths, by) : null), [list, mine, inMonths, by]);
   const trend = useMemo(() => enquiryTrend(mine, trendMonths), [mine, trendMonths]);
+  const trendTotal = trend.reduce((a, p) => a + p.yes + p.no + p.pending, 0);
   const a = useMemo(() => {
     const today = new Date();
     const picked = mine.filter((e) => { const mk = enquiryMonth(e.date); return mk !== null && inMonths(mk); })
@@ -244,17 +245,31 @@ function EnquirySection({ companyId, codes, inMonths, when, palette, trendMonths
             <KpiTile color="secondary" icon={<ScaleOutlined />} label="YES quantity" value={fmtMT(s.yesQty)} sub={`${fmtKg(s.yesQty)} on ${s.yes} orders`} />
           </Grid>
           <Grid size={12}>
-            <ChartCard title="Enquiries by month" subtitle={`This FY · YES, NO and still pending · ${sourceName}`} height={240}>
+            <ChartCard title="Enquiries by month" subtitle={`This FY · ${trendTotal.toLocaleString('en-IN')} enquiries · YES, NO and still pending · ${sourceName}`} height={260}>
               <BarChart
-                xAxis={[{ scaleType: 'band', data: trend.map((p) => mkLabel(p.mk)), categoryGapRatio: 0.45 }]}
-                yAxis={[{ tickMinStep: 1, width: 40 }]}
-                series={[
-                  { data: trend.map((p) => p.yes), label: 'YES', stack: 'e', color: VIZ.status.good, valueFormatter: (v) => `${v} YES` },
-                  { data: trend.map((p) => p.no), label: 'NO', stack: 'e', color: VIZ.status.critical, valueFormatter: (v) => `${v} NO` },
-                  { data: trend.map((p) => p.pending), label: 'Pending', stack: 'e', color: VIZ.status.neutral, valueFormatter: (v) => `${v} pending` },
-                ]}
-                borderRadius={4} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}
+                xAxis={[{ scaleType: 'band', data: trend.map((p) => mkLabel(p.mk)), categoryGapRatio: 0.5, disableTicks: true }]}
+                // no y axis: each month's total sits on top of its bar
+                yAxis={[{ position: 'none', min: 0, max: Math.max(1, ...trend.map((p) => p.yes + p.no + p.pending)) * 1.15 }]}
+                series={(['yes', 'no', 'pending'] as const).map((k) => ({
+                  data: trend.map((p) => p[k]), stack: 'e',
+                  label: k === 'yes' ? 'YES' : k === 'no' ? 'NO' : 'Pending',
+                  color: k === 'yes' ? VIZ.status.good : k === 'no' ? VIZ.status.critical : VIZ.status.neutral,
+                  valueFormatter: (v: number | null) => `${v ?? 0} ${k === 'pending' ? 'pending' : k.toUpperCase()}`,
+                  // the month total, drawn above the topmost segment that has a value
+                  barLabel: (item: { dataIndex: number }) => {
+                    const p = trend[item.dataIndex];
+                    const top = p.pending ? 'pending' : p.no ? 'no' : 'yes';
+                    return top === k && p.yes + p.no + p.pending ? String(p.yes + p.no + p.pending) : null;
+                  },
+                  barLabelPlacement: 'outside' as const,
+                }))}
+                borderRadius={4} margin={{ left: 8, right: 8, top: 8, bottom: 0 }}
                 slotProps={{ legend: { position: { vertical: 'top', horizontal: 'end' } } }}
+                sx={{
+                  '& text[class*="MuiBarLabel"]': { fontSize: 12, fontWeight: 600, fill: (t) => t.palette.text.primary },
+                  // a thin surface gap between the stacked segments
+                  '& .MuiBarElement-root': { stroke: (t) => t.palette.background.paper, strokeWidth: 1.5 },
+                }}
               />
             </ChartCard>
           </Grid>
@@ -280,7 +295,7 @@ function EnquirySection({ companyId, codes, inMonths, when, palette, trendMonths
                     data: top.map(([, q]) => q), label: 'YES qty', valueFormatter: (v) => fmtKg(v ?? 0),
                     barLabel: (item) => fmtMT(item.value ?? 0), barLabelPlacement: 'outside', // MT at the end of each bar
                   }]}
-                  hideLegend borderRadius={4} grid={{ vertical: true }} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}
+                  hideLegend borderRadius={4} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}
                   sx={{ '& text[class*="MuiBarLabel"]': { fontSize: 11, fill: (t) => t.palette.text.secondary } }}
                 />
               ) : <Typography variant="body2" color="text.secondary">No YES order in {when}.</Typography>}
