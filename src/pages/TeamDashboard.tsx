@@ -319,10 +319,11 @@ export default function TeamDashboard() {
   // a tile opens its list and brings it into view, just under the frozen header
   const listRef = useRef<HTMLDivElement>(null);
   const stickyRef = useRef<HTMLDivElement>(null);
+  const chartsRef = useRef<HTMLDivElement>(null);
   const openList = (i: number) => {
     setCrrTab(i); setShowLists(true);
     requestAnimationFrame(() => {
-      const el = listRef.current;
+      const el = (i === 2 && chartsRef.current) || listRef.current;
       if (!el) return;
       const sticky = stickyRef.current;
       const covered = sticky && getComputedStyle(sticky).position === 'sticky' ? sticky.getBoundingClientRect().bottom : 64;
@@ -488,8 +489,9 @@ export default function TeamDashboard() {
                 onClick={() => openList(2)} hint="Show the parties" />
             </Grid>
           )}
-          {dnd && dnd.cyParties > 0 && (<>
-            <Grid size={{ xs: 12, md: 6 }}>
+          {/* the Do Not Deal charts show only with the Do Not Deal list open (tile or tab) */}
+          {dnd && dnd.cyParties > 0 && showLists && crrTab === 2 && (<>
+            <Grid ref={chartsRef} size={{ xs: 12, md: 6 }}>
               <ChartCard title="Do Not Deal · bills by month (MT)" subtitle={`This FY · ${fmtMT(dnd.cyQty)} · ${fmtINR(dnd.cyAmt)}`} height={260}>
                 <BarChart
                   xAxis={[{ scaleType: 'band', data: dnd.byMonth.map((m) => mkLabel(m.mk)), categoryGapRatio: 0.3, disableTicks: true }]}
