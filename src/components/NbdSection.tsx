@@ -109,8 +109,8 @@ const billedCols: GridColDef<NewParty>[] = [
  * in the months picked - how many came, how far they got in the five steps, who converted them,
  * what is late, why they were lost - plus the parties billed for the first time (sale data).
  */
-export default function NbdSection({ companyId, inMonths, when, color, palette, billed, trendMonths }: {
-  companyId: string; inMonths: (mk: number) => boolean; when: string; color: string; palette: string[]; billed: NewParty[]; trendMonths: number[];
+export default function NbdSection({ companyId, inMonths, when, palette, billed, trendMonths }: {
+  companyId: string; inMonths: (mk: number) => boolean; when: string; palette: string[]; billed: NewParty[]; trendMonths: number[];
 }) {
   const [leads, setLeads] = useState<Lead[] | null>(null);
   const [err, setErr] = useState('');
@@ -182,10 +182,10 @@ export default function NbdSection({ companyId, inMonths, when, color, palette, 
         <ChartCard title="Lead funnel" subtitle={`${when} · how far the new clients got`} height={s.funnel.length * 36 + 40}>
           <BarChart
             layout="horizontal"
-            yAxis={[{ scaleType: 'band', data: s.funnel.map(([k]) => k), width: 130 }]}
+            yAxis={[{ scaleType: 'band', data: s.funnel.map(([k]) => k), width: 130, colorMap: { type: 'ordinal', values: s.funnel.map(([k]) => k), colors: palette } }]}
             xAxis={[{ tickMinStep: 1, min: 0, max: funnelMax * 1.25 }]}
             series={[{
-              data: s.funnel.map(([, n]) => n), label: 'Leads', color, valueFormatter: (v) => `${v} leads`,
+              data: s.funnel.map(([, n]) => n), label: 'Leads', valueFormatter: (v) => `${v} leads`,
               barLabel: (item) => `${item.value} · ${pct(item.value ?? 0, funnelMax)}%`, barLabelPlacement: 'outside',
             }]}
             hideLegend borderRadius={4} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}
@@ -198,10 +198,10 @@ export default function NbdSection({ companyId, inMonths, when, color, palette, 
           {srcTop.length ? (
             <BarChart
               layout="horizontal"
-              yAxis={[{ scaleType: 'band', data: srcTop.map(([k]) => short(k)), width: 110 }]}
+              yAxis={[{ scaleType: 'band', data: srcTop.map(([k]) => short(k)), width: 110, colorMap: { type: 'ordinal', values: srcTop.map(([k]) => short(k)), colors: palette } }]}
               xAxis={[{ tickMinStep: 1, min: 0, max: Math.max(1, srcTop[0][1].leads) * 1.3 }]}
               series={[{
-                data: srcTop.map(([, v]) => v.leads), label: 'Leads', color, valueFormatter: (v) => `${v} leads`,
+                data: srcTop.map(([, v]) => v.leads), label: 'Leads', valueFormatter: (v) => `${v} leads`,
                 barLabel: (item) => `${item.value} · ${srcTop[item.dataIndex]?.[1].yes ?? 0} YES`, barLabelPlacement: 'outside',
               }]}
               hideLegend borderRadius={4} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}

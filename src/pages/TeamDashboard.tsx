@@ -456,7 +456,7 @@ export default function TeamDashboard() {
           </Grid>
         </>)}
 
-        {view === 'nbd' && <NbdSection companyId={companyId} inMonths={inMonths} when={when} color={viz.series[0]} palette={viz.series} billed={billed} trendMonths={fy} />}
+        {view === 'nbd' && <NbdSection companyId={companyId} inMonths={inMonths} when={when} palette={viz.series} billed={billed} trendMonths={fy} />}
       </Grid>
     </Box>
   );
