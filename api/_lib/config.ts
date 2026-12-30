@@ -150,6 +150,14 @@ export const FACTORY = {
   yesNoStep: 'order received or not',
 };
 
+/** SURAT New Client Enquiry To Order FMS (NBD leads): read only. Robot account needs Viewer. */
+export const NBD = {
+  spreadsheetId: process.env.NBD_SHEET_ID || '1rEcAJn874-9SHeT8HwpTIV_w-32YkF6XKHEr8x32eI8',
+  fmsTab: 'FMS', // header row 6; five steps, each starting at a "Planned" column
+  fmsHeaderRow: 6,
+  steps: ['Introduction mail', 'Client visit', 'Sample courier', 'Price list', 'Order follow up'],
+};
+
 export const INDENT = {
   spreadsheetId: process.env.INDENT_SHEET_ID || '1C2biBh0XLkH3o0PnYUWwgXT7cMBO1433-cLa0RL587A',
   enquiryTab: 'Enquiry Sheet', // A Timestamp | B EQ no (ARRAYFORMULA, never written) | C..I form fields

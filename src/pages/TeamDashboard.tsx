@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
@@ -14,13 +14,14 @@ import Tabs from '@mui/material/Tabs';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
+import MonthMultiSelect, { monthsLabel } from '../components/MonthMultiSelect';
+import NbdSection from '../components/NbdSection';
 import { useTheme } from '@mui/material/styles';
 import { BarChart } from '@mui/x-charts/BarChart';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import PhoneInTalkOutlined from '@mui/icons-material/PhoneInTalkOutlined';
 import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import EventBusyOutlined from '@mui/icons-material/EventBusyOutlined';
-import FiberNewOutlined from '@mui/icons-material/FiberNewOutlined';
 import PersonOffOutlined from '@mui/icons-material/PersonOffOutlined';
 import ShoppingCartOutlined from '@mui/icons-material/ShoppingCartOutlined';
 import LoyaltyOutlined from '@mui/icons-material/LoyaltyOutlined';
@@ -36,7 +37,7 @@ import { useData } from '../data/DataContext';
 import type { ScootRow } from '../lib/analytics';
 import { fmtDate, fmtKg, fmtMT, mkLabel, mkMonth, mkYear } from '../lib/format';
 import { fetchAllEnquiries, type IndentRow } from '../lib/api';
-import { enquiryMonth, enquiryStats, newParties, retention, teamStats, type EnquiryBy, type EnquiryPerson, type LostParty, type NewParty, type PersonStat } from '../lib/team';
+import { enquiryStats, newParties, retention, teamStats, type EnquiryBy, type EnquiryPerson, type LostParty, type PersonStat } from '../lib/team';
 import { VIZ } from '../theme';
 import { ChartCard } from './Dashboard';
 
@@ -83,16 +84,6 @@ const lostCols: GridColDef<LostParty>[] = [
   },
 ];
 
-const nbdCols: GridColDef<NewParty>[] = [
-  { field: 'name', headerName: 'Party', flex: 1.3, minWidth: 220 },
-  { field: 'code', headerName: 'Code', width: 90 },
-  { field: 'firstMonth', headerName: 'First order', width: 110, valueFormatter: (v: number) => mkLabel(v) },
-  { field: 'firstQty', headerName: 'Qty that month', type: 'number', width: 130, valueFormatter: (v: number) => fmtKg(v) },
-  { field: 'fytdQty', headerName: 'Qty this FY', type: 'number', width: 120, valueFormatter: (v: number) => fmtKg(v) },
-  { field: 'salesCor', headerName: 'Sales Co-ordinator', width: 150 },
-  { field: 'coordinator', headerName: 'Marketing Executive', width: 160 },
-  { field: 'callsThisMonth', headerName: 'Calls this month', type: 'number', width: 130, valueFormatter: (v: number) => dash(v) },
-];
 
 const crrCols: GridColDef<ScootRow>[] = [
   { field: 'name', headerName: 'Party', flex: 1.3, minWidth: 220 },
@@ -135,12 +126,9 @@ const enqCols = (by: EnquiryBy): GridColDef<EnquiryPerson>[] => [
  * Surat Indent and Factory enquiries of this company's parties: how many got YES / NO, the YES quantity,
  * per Doer (Sales Co-ordinator) or Sales Person (Marketing Executive), and YES KG per mill.
  */
-function EnquirySection({ companyId, codes, refMonth, cyFyStart, palette }: { companyId: string; codes: Set<string>; refMonth: number; cyFyStart: number; palette: string[] }) {
+function EnquirySection({ companyId, codes, inMonths, when, palette }: { companyId: string; codes: Set<string>; inMonths: (mk: number) => boolean; when: string; palette: string[] }) {
   const [list, setList] = useState<IndentRow[] | null>(null);
   const [err, setErr] = useState('');
-  // a month picked here, or 'fy' = April .. the month chosen at the top; follows the top month when that changes
-  const [period, setPeriod] = useState<number | 'fy'>(refMonth);
-  useEffect(() => setPeriod(refMonth), [refMonth]);
   const [by, setBy] = useState<EnquiryBy>('doer');
   const [source, setSource] = useState<'all' | 'indent' | 'factory'>('all');
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -154,22 +142,12 @@ function EnquirySection({ companyId, codes, refMonth, cyFyStart, palette }: { co
   }, [companyId]);
 
   const s = useMemo(() => (list
-    ? enquiryStats(list.filter((e) => codes.has(e.code) && (source === 'all' || (e.source ?? 'indent') === source)), period === 'fy' ? cyFyStart : period, period === 'fy' ? refMonth : period, by)
-    : null), [list, codes, source, period, by, refMonth, cyFyStart]);
-  // months that have an enquiry of these parties, newest first (the top month always listed)
-  const months = useMemo(() => {
-    const set = new Set<number>([refMonth]);
-    for (const e of list ?? []) {
-      const mk = codes.has(e.code) ? enquiryMonth(e.date) : null;
-      if (mk !== null) set.add(mk);
-    }
-    return [...set].sort((a, b) => b - a);
-  }, [list, codes, refMonth]);
+    ? enquiryStats(list.filter((e) => codes.has(e.code) && (source === 'all' || (e.source ?? 'indent') === source)), inMonths, by)
+    : null), [list, codes, source, inMonths, by]);
   const sourceName = source === 'indent' ? 'Surat Indent' : source === 'factory' ? 'Factory' : 'Surat Indent + Factory';
   // one colour per party: the 8 categorical slots in order, so the chart shows the top 8 (no colour repeats)
   const top = s ? s.parties.slice(0, palette.length) : [];
   const topNames = top.map(([k]) => (k.length > 24 ? k.slice(0, 23) + '…' : k));
-  const when = period === 'fy' ? `Apr–${mkLabel(refMonth)}` : mkLabel(period);
   const decided = s ? s.yes + s.no : 0;
 
   return (
@@ -186,10 +164,6 @@ function EnquirySection({ companyId, codes, refMonth, cyFyStart, palette }: { co
               <ToggleButton value="indent">Surat Indent</ToggleButton>
               <ToggleButton value="factory">Factory</ToggleButton>
             </ToggleButtonGroup>
-            <TextField select size="small" label="Month" value={period} onChange={(e) => setPeriod(e.target.value === 'fy' ? 'fy' : Number(e.target.value))} sx={{ minWidth: 150 }}>
-              <MenuItem value="fy">This FY · Apr–{mkLabel(refMonth)}</MenuItem>
-              {months.map((m) => <MenuItem key={m} value={m}>{mkLabel(m)}</MenuItem>)}
-            </TextField>
             <ToggleButtonGroup size="small" exclusive value={by} onChange={(_, v) => v && setBy(v)}>
               <ToggleButton value="doer">By Doer</ToggleButton>
               <ToggleButton value="salesPerson">By Sales Person</ToggleButton>
@@ -252,13 +226,40 @@ function EnquirySection({ companyId, codes, refMonth, cyFyStart, palette }: { co
  * Team Dashboard: who called how much this month, follow ups, new parties (NBD) and the
  * parties that stopped 3 months ago (CRR). Follows the month picker and the filters.
  */
+type View = 'calls' | 'crr' | 'nbd';
+const VIEWS: { id: View; label: string }[] = [
+  { id: 'calls', label: 'Calls & follow ups' },
+  { id: 'crr', label: 'CRR · existing parties' },
+  { id: 'nbd', label: 'NBD · new clients' },
+];
+
 export default function TeamDashboard() {
   const { model, filteredRows, refMonth, salesCors, companyId } = useData();
   const t = useTheme();
   const viz = t.palette.mode === 'dark' ? VIZ.dark : VIZ.light;
   const navigate = useNavigate();
-  const [tab, setTab] = useState(0);
+  // the view lives in the address (#/team?view=nbd) so a link opens it
+  const [params, setParams] = useSearchParams();
+  const view: View = VIEWS.some((v) => v.id === params.get('view')) ? (params.get('view') as View) : 'calls';
+  const setView = (v: View) => setParams(v === 'calls' ? {} : { view: v }, { replace: true });
+  const [crrTab, setCrrTab] = useState(0);
   const open = (code: string) => navigate(`/party/${encodeURIComponent(code)}`);
+
+  // months picked for CRR / NBD: one or more; back to the top month whenever that changes
+  const [months, setMonths] = useState<number[]>([refMonth]);
+  useEffect(() => setMonths([refMonth]), [refMonth]);
+  const cyFyStart = model?.cyFyStart ?? refMonth;
+  const fy = useMemo(() => Array.from({ length: refMonth - cyFyStart + 1 }, (_, i) => cyFyStart + i), [cyFyStart, refMonth]);
+  // options: last FY April .. the later of the top month and today, newest first
+  const options = useMemo(() => {
+    const now = new Date();
+    const last = Math.max(refMonth, now.getFullYear() * 12 + now.getMonth());
+    const first = (model?.lyFyStart ?? cyFyStart - 12);
+    return Array.from({ length: last - first + 1 }, (_, i) => last - i);
+  }, [model, cyFyStart, refMonth]);
+  const picked = useMemo(() => new Set(months), [months]);
+  const inMonths = useMemo(() => (mk: number) => picked.has(mk), [picked]);
+  const when = monthsLabel(months, fy);
 
   const d = useMemo(() => {
     if (!model) return null;
@@ -270,15 +271,16 @@ export default function TeamDashboard() {
     const calledParties = filteredRows.filter((r) => r.callsThisMonth > 0).length;
     const overdue = people.reduce((a, p) => a + p.overdue, 0);
     const orders = people.reduce((a, p) => a + p.orderMilega, 0);
-    const nbdAll = newParties(filteredRows, model.partyMonthly, model.cyFyStart, refMonth);
-    const nbdMonth = nbdAll.filter((n) => n.firstMonth === refMonth);
+    // first ever bill this FY (sale data starts last April, so earlier first bills cannot be told apart)
+    const nbdAll = newParties(filteredRows, model.partyMonthly, model.cyFyStart, Math.max(...options));
     const stopped = filteredRows.filter((r) => r.nbd);
     const days = new Date(mkYear(refMonth), mkMonth(refMonth) + 1, 0).getDate();
     const perDay = new Array(days).fill(0);
     const codes = new Set(filteredRows.map((r) => r.code));
     for (const c of model.calls) if (c.monthKey === refMonth && c.date && codes.has(c.code)) perDay[c.date.getDate() - 1]++;
-    return { people, calls, calledParties, overdue, orders, nbdAll, nbdMonth, crr, stopped, stoppedCalled: stopped.filter((r) => r.callsThisMonth > 0).length, perDay };
-  }, [model, filteredRows, refMonth, salesCors]);
+    return { people, calls, calledParties, overdue, orders, nbdAll, crr, stopped, perDay };
+  }, [model, filteredRows, refMonth, salesCors, options]);
+  const billed = useMemo(() => (d ? d.nbdAll.filter((n) => picked.has(n.firstMonth)) : []), [d, picked]);
 
   if (!model || !d) return null;
   const codes = new Set(filteredRows.map((r) => r.code));
@@ -288,99 +290,113 @@ export default function TeamDashboard() {
     <Box>
       <PageHeader
         title="Team Dashboard"
-        subtitle={<>Calls, follow ups, new parties (NBD) and retention (CRR) for <b>{mkLabel(refMonth)}</b> · {filteredRows.length} approved parties</>}
+        subtitle={view === 'calls'
+          ? <>Calls and follow ups for <b>{mkLabel(refMonth)}</b> · {filteredRows.length} approved parties</>
+          : view === 'crr'
+            ? <>Existing parties: enquiries to orders (Surat Indent + Factory) and retention · <b>{when}</b></>
+            : <>New clients: leads to orders and first bills · <b>{when}</b></>}
+        actions={<>
+          <TextField select size="small" label="View" value={view} onChange={(e) => setView(e.target.value as View)} sx={{ minWidth: 200 }}>
+            {VIEWS.map((v) => <MenuItem key={v.id} value={v.id}>{v.label}</MenuItem>)}
+          </TextField>
+          {view !== 'calls' && <MonthMultiSelect months={options} value={months} onChange={setMonths} fy={fy} />}
+        </>}
       />
       <DataWarning />
-      <FilterBar showSearch={false} />
+      {view !== 'nbd' && <FilterBar showSearch={false} />}
 
       <Grid container spacing={2}>
-        <Grid size={{ xs: 6, md: 4, xl: 2 }}>
-          <KpiTile color="primary" icon={<PhoneInTalkOutlined />} label={`Calls · ${mkLabel(refMonth)}`} value={String(d.calls)} sub={`${callers.length} people called`} />
-        </Grid>
-        <Grid size={{ xs: 6, md: 4, xl: 2 }}>
-          <KpiTile color="info" icon={<GroupsOutlined />} label="Parties called" value={`${d.calledParties} / ${filteredRows.length}`} sub={`${pct(d.calledParties, filteredRows.length)}% of approved parties`} />
-        </Grid>
-        <Grid size={{ xs: 6, md: 4, xl: 2 }}>
-          <KpiTile color="success" icon={<ShoppingCartOutlined />} label="Order milega" value={String(d.orders)} sub="sent to Surat Indent" />
-        </Grid>
-        <Grid size={{ xs: 6, md: 4, xl: 2 }}>
-          <KpiTile color="error" icon={<EventBusyOutlined />} label="Follow ups overdue" value={String(d.overdue)} sub="next call / order date has passed" />
-        </Grid>
-        <Grid size={{ xs: 6, md: 4, xl: 2 }}>
-          <KpiTile color="secondary" icon={<FiberNewOutlined />} label={`NBD · ${mkLabel(refMonth)}`} value={String(d.nbdMonth.length)} sub={`${d.nbdAll.length} new parties this FY`} onClick={() => setTab(1)} hint="Show the new parties" />
-        </Grid>
-        <Grid size={{ xs: 6, md: 4, xl: 2 }}>
-          <KpiTile color="warning" icon={<LoyaltyOutlined />} label="CRR · retention" value={d.crr.base ? `${pct(d.crr.retained, d.crr.base)}%` : '–'}
-            sub={`${d.crr.retained} of ${d.crr.base} last-FY parties bought again · ${d.crr.lost.length} lost`} onClick={() => setTab(2)} hint="Show the lost parties" />
-        </Grid>
+        {view === 'calls' && (<>
+          <Grid size={{ xs: 6, md: 3 }}>
+            <KpiTile color="primary" icon={<PhoneInTalkOutlined />} label={`Calls · ${mkLabel(refMonth)}`} value={String(d.calls)} sub={`${callers.length} people called`} />
+          </Grid>
+          <Grid size={{ xs: 6, md: 3 }}>
+            <KpiTile color="info" icon={<GroupsOutlined />} label="Parties called" value={`${d.calledParties} / ${filteredRows.length}`} sub={`${pct(d.calledParties, filteredRows.length)}% of approved parties`} />
+          </Grid>
+          <Grid size={{ xs: 6, md: 3 }}>
+            <KpiTile color="success" icon={<ShoppingCartOutlined />} label="Order milega" value={String(d.orders)} sub="sent to Surat Indent" />
+          </Grid>
+          <Grid size={{ xs: 6, md: 3 }}>
+            <KpiTile color="error" icon={<EventBusyOutlined />} label="Follow ups overdue" value={String(d.overdue)} sub="next call / order date has passed" />
+          </Grid>
 
-        <Grid size={{ xs: 12, md: 5 }}>
-          <ChartCard title="Calls by person" subtitle={`${mkLabel(refMonth)} · who logged the call`} height={Math.max(220, callers.length * 34 + 40)}>
-            {callers.length ? (
+          <Grid size={{ xs: 12, md: 5 }}>
+            <ChartCard title="Calls by person" subtitle={`${mkLabel(refMonth)} · who logged the call`} height={Math.max(220, callers.length * 34 + 40)}>
+              {callers.length ? (
+                <BarChart
+                  layout="horizontal"
+                  yAxis={[{ scaleType: 'band', data: callers.map((p) => p.name), width: 110 }]}
+                  xAxis={[{ tickMinStep: 1 }]}
+                  series={[{ data: callers.map((p) => p.calls), label: 'Calls', color: viz.series[0], valueFormatter: (v) => `${v} calls` }]}
+                  hideLegend borderRadius={4} grid={{ vertical: true }} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}
+                />
+              ) : <Typography variant="body2" color="text.secondary">No calls logged this month.</Typography>}
+            </ChartCard>
+          </Grid>
+          <Grid size={{ xs: 12, md: 7 }}>
+            <ChartCard title="Calls per day" subtitle={mkLabel(refMonth)} height={Math.max(220, callers.length * 34 + 40)}>
               <BarChart
-                layout="horizontal"
-                yAxis={[{ scaleType: 'band', data: callers.map((p) => p.name), width: 110 }]}
-                xAxis={[{ tickMinStep: 1 }]}
-                series={[{ data: callers.map((p) => p.calls), label: 'Calls', color: viz.series[0], valueFormatter: (v) => `${v} calls` }]}
-                hideLegend borderRadius={4} grid={{ vertical: true }} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}
+                xAxis={[{ scaleType: 'band', data: d.perDay.map((_, i) => String(i + 1)), categoryGapRatio: 0.35 }]}
+                yAxis={[{ tickMinStep: 1, width: 32, min: 0, max: Math.max(4, ...d.perDay) }]}
+                series={[{ data: d.perDay, label: 'Calls', color: viz.series[0], valueFormatter: (v) => `${v} calls` }]}
+                hideLegend borderRadius={4} grid={{ horizontal: true }} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}
               />
-            ) : <Typography variant="body2" color="text.secondary">No calls logged this month.</Typography>}
-          </ChartCard>
-        </Grid>
-        <Grid size={{ xs: 12, md: 7 }}>
-          <ChartCard title="Calls per day" subtitle={mkLabel(refMonth)} height={Math.max(220, callers.length * 34 + 40)}>
-            <BarChart
-              xAxis={[{ scaleType: 'band', data: d.perDay.map((_, i) => String(i + 1)), categoryGapRatio: 0.35 }]}
-              yAxis={[{ tickMinStep: 1, width: 32, min: 0, max: Math.max(4, ...d.perDay) }]}
-              series={[{ data: d.perDay, label: 'Calls', color: viz.series[0], valueFormatter: (v) => `${v} calls` }]}
-              hideLegend borderRadius={4} grid={{ horizontal: true }} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}
-            />
-          </ChartCard>
-        </Grid>
-
-        <EnquirySection companyId={companyId} codes={codes} refMonth={refMonth} cyFyStart={model.cyFyStart} palette={viz.series} />
-
-        <Grid size={12}>
-          <Card>
-            <CardContent sx={{ pb: 0 }}>
-              <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" allowScrollButtonsMobile>
-                <Tab label={`Team · ${mkLabel(refMonth)}`} />
-                <Tab label={<Box component="span">NBD · new parties <Chip size="small" label={d.nbdAll.length} sx={{ ml: 0.5 }} /></Box>} />
-                <Tab label={<Box component="span">CRR · lost parties <Chip size="small" label={d.crr.lost.length} sx={{ ml: 0.5 }} /></Box>} />
-                <Tab icon={<PersonOffOutlined fontSize="small" />} iconPosition="start" label={<Box component="span">Stopped 3 months <Chip size="small" label={d.stopped.length} sx={{ ml: 0.5 }} /></Box>} />
-              </Tabs>
-            </CardContent>
-            <Box sx={{ height: 480 }}>
-              {tab === 0 && (
+            </ChartCard>
+          </Grid>
+          <Grid size={12}>
+            <Card>
+              <Box sx={{ height: 480 }}>
                 <DataGrid rows={d.people} columns={personCols} density="compact" disableRowSelectionOnClick showToolbar sx={{ border: 0 }}
                   slotProps={{ toolbar: { csvOptions: { fileName: `team-${mkLabel(refMonth)}`, utf8WithBom: true } } }} />
-              )}
-              {tab === 1 && (
-                <DataGrid rows={d.nbdAll} columns={nbdCols} density="compact" disableRowSelectionOnClick showToolbar
-                  onRowClick={(p) => open(String(p.id))} sx={{ border: 0, '& .MuiDataGrid-row': { cursor: 'pointer' } }}
-                  slotProps={{ toolbar: { csvOptions: { fileName: `nbd-${mkLabel(refMonth)}`, utf8WithBom: true } } }}
-                  localeText={{ noRowsLabel: 'No new party this financial year yet.' }} />
-              )}
-              {tab === 2 && (
-                <DataGrid rows={d.crr.lost} columns={lostCols} density="compact" disableRowSelectionOnClick showToolbar
-                  onRowClick={(p) => open(String(p.id))} sx={{ border: 0, '& .MuiDataGrid-row': { cursor: 'pointer' } }}
-                  slotProps={{ toolbar: { csvOptions: { fileName: `crr-lost-${mkLabel(refMonth)}`, utf8WithBom: true } } }}
-                  localeText={{ noRowsLabel: 'Every party of last year has bought again.' }} />
-              )}
-              {tab === 3 && (
-                <DataGrid rows={d.stopped} columns={crrCols} getRowId={(r) => r.code} density="compact" disableRowSelectionOnClick showToolbar
-                  onRowClick={(p) => open(String(p.id))} sx={{ border: 0, '& .MuiDataGrid-row': { cursor: 'pointer' } }}
-                  slotProps={{ toolbar: { csvOptions: { fileName: `stopped-3-months-${mkLabel(refMonth)}`, utf8WithBom: true } } }}
-                  localeText={{ noRowsLabel: 'No party stopped exactly 3 months ago.' }} />
-              )}
-            </Box>
-          </Card>
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-            NBD: first bill this financial year (nothing bought last year). CRR (Customer Retention Rate): of the parties that bought last financial year, how many
-            bought again this year up to {mkLabel(refMonth)}. Stopped 3 months: last order 4 months back, nothing since (same as the NBD of CRR page).
-            A party's follow up belongs to its Sales Co-ordinator, else its Marketing Executive.
-          </Typography>
-        </Grid>
+              </Box>
+            </Card>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+              A party's follow up belongs to its Sales Co-ordinator, else its Marketing Executive. CRR column: of their parties that bought last financial year, how many bought again this year.
+            </Typography>
+          </Grid>
+        </>)}
+
+        {view === 'crr' && (<>
+          <EnquirySection companyId={companyId} codes={codes} inMonths={inMonths} when={when} palette={viz.series} />
+          <Grid size={{ xs: 12, md: 6 }}>
+            <KpiTile color="warning" icon={<LoyaltyOutlined />} label={`Customer retention · Apr–${mkLabel(refMonth)}`} value={d.crr.base ? `${pct(d.crr.retained, d.crr.base)}%` : '–'}
+              sub={`${d.crr.retained} of ${d.crr.base} last-FY parties bought again · ${d.crr.lost.length} lost`} onClick={() => setCrrTab(0)} hint="Show the lost parties" />
+          </Grid>
+          <Grid size={{ xs: 12, md: 6 }}>
+            <KpiTile color="error" icon={<PersonOffOutlined />} label="Stopped 3 months" value={String(d.stopped.length)}
+              sub={`last order 4 months back · ${d.stopped.filter((r) => r.callsThisMonth > 0).length} called this month`} onClick={() => setCrrTab(1)} hint="Show the parties" />
+          </Grid>
+          <Grid size={12}>
+            <Card>
+              <CardContent sx={{ pb: 0 }}>
+                <Tabs value={crrTab} onChange={(_, v) => setCrrTab(v)} variant="scrollable" allowScrollButtonsMobile>
+                  <Tab label={<Box component="span">Lost parties <Chip size="small" label={d.crr.lost.length} sx={{ ml: 0.5 }} /></Box>} />
+                  <Tab label={<Box component="span">Stopped 3 months <Chip size="small" label={d.stopped.length} sx={{ ml: 0.5 }} /></Box>} />
+                </Tabs>
+              </CardContent>
+              <Box sx={{ height: 480 }}>
+                {crrTab === 0 && (
+                  <DataGrid rows={d.crr.lost} columns={lostCols} density="compact" disableRowSelectionOnClick showToolbar
+                    onRowClick={(p) => open(String(p.id))} sx={{ border: 0, '& .MuiDataGrid-row': { cursor: 'pointer' } }}
+                    slotProps={{ toolbar: { csvOptions: { fileName: `crr-lost-${mkLabel(refMonth)}`, utf8WithBom: true } } }}
+                    localeText={{ noRowsLabel: 'Every party of last year has bought again.' }} />
+                )}
+                {crrTab === 1 && (
+                  <DataGrid rows={d.stopped} columns={crrCols} getRowId={(r) => r.code} density="compact" disableRowSelectionOnClick showToolbar
+                    onRowClick={(p) => open(String(p.id))} sx={{ border: 0, '& .MuiDataGrid-row': { cursor: 'pointer' } }}
+                    slotProps={{ toolbar: { csvOptions: { fileName: `stopped-3-months-${mkLabel(refMonth)}`, utf8WithBom: true } } }}
+                    localeText={{ noRowsLabel: 'No party stopped exactly 3 months ago.' }} />
+                )}
+              </Box>
+            </Card>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+              Enquiries: Surat Indent and the Factory FMS, by enquiry date, for the months picked. Customer retention: of the parties that bought last financial year,
+              how many bought again this year up to {mkLabel(refMonth)}. Stopped 3 months: last order 4 months back, nothing since (same as the NBD of CRR page).
+            </Typography>
+          </Grid>
+        </>)}
+
+        {view === 'nbd' && <NbdSection companyId={companyId} inMonths={inMonths} when={when} color={viz.series[0]} billed={billed} />}
       </Grid>
     </Box>
   );

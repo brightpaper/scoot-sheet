@@ -216,6 +216,16 @@ export const fetchAllEnquiries = (company: string) =>
   call<{ enquiries: IndentRow[]; warnings?: string[] }>(`/api/indent?company=${encodeURIComponent(company)}&all=1`)
     .then((r) => ({ enquiries: r.enquiries, warnings: r.warnings ?? [] }));
 
+/** New-client lead of the NBD FMS (read only). code = Company Master party of the same name, when added. */
+export interface LeadStep { name: string; planned: string; actual: string; doer: string; status: string; remark: string }
+export interface Lead {
+  eq: string; date: string; firm: string; company: string; location: string; reference: string; requirement: string;
+  remarks: string; salesPerson: string; source: string; steps: LeadStep[]; status: string; orderRemark: string;
+  supplier: string; qty: string; po: string; code: string; partyName: string;
+}
+export const fetchLeads = (company: string) =>
+  call<{ leads: Lead[] }>(`/api/nbd?company=${encodeURIComponent(company)}`).then((r) => r.leads);
+
 /** Party Status written to the sheet (Do Not Deal tab, else Company Master). Owners only. */
 export type PartyStatusWord = 'Active' | 'Non Active' | 'Dormant' | 'Do Not Deal';
 export const postPartyStatus = (company: string, code: string, status: PartyStatusWord) =>

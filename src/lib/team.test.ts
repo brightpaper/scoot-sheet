@@ -68,14 +68,14 @@ describe('enquiryStats', () => {
       e('05/12/2026 10:00:00', 'YES', '20,000'), e('06/12/2026', 'yes', '5000', 'DEV', 'PARTY B'),
       e('07/12/2026', 'NO'), e('08/12/2026', ''), e('30/11/2026', 'YES', '9999'),
     ];
-    const s = enquiryStats(list, dec, dec, 'doer');
+    const s = enquiryStats(list, (m) => m === dec, 'doer');
     expect(s).toMatchObject({ total: 4, yes: 2, no: 1, pending: 1, yesQty: 25000 });
     expect(s.people.find((p) => p.name === 'SALESCO01')).toMatchObject({ total: 3, yes: 1, no: 1, pending: 1, yesQty: 20000 });
     expect(s.people.find((p) => p.name === 'SALESCO01')?.others).toBe('Suresh 3');
     expect(s.parties).toEqual([['PARTY A PVT LTD', 20000], ['PARTY B', 5000]]);
-    const both = enquiryStats(list, dec, dec, 'both').people;
+    const both = enquiryStats(list, (m) => m === dec, 'both').people;
     expect(both.every((p) => p.exec === 'Suresh')).toBe(true);
     expect(both.map((p) => p.name).sort()).toEqual(s.people.map((p) => p.name).sort());
-    expect(enquiryStats(list, dec - 1, dec, 'salesPerson').people).toEqual([expect.objectContaining({ name: 'Suresh', total: 5, yesQty: 34999 })]);
+    expect(enquiryStats(list, (m) => m === dec || m === dec - 1, 'salesPerson').people).toEqual([expect.objectContaining({ name: 'Suresh', total: 5, yesQty: 34999 })]);
   });
 });

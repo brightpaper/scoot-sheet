@@ -11,7 +11,7 @@ export default function PageHeader({ title, subtitle, actions }: { eyebrow?: str
         <Typography variant="h5">{title}</Typography>
         {subtitle && <Typography variant="body2" color="text.secondary">{subtitle}</Typography>}
       </Box>
-      {actions && <Stack direction="row" spacing={1}>{actions}</Stack>}
+      {actions && <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', rowGap: 1.5 }}>{actions}</Stack>}
     </Stack>
   );
 }

@@ -186,18 +186,18 @@ const add = (t: EnquiryTotals, e: EnquiryLike) => {
 };
 
 /**
- * Enquiries filed in the months [from, to]: YES / NO / pending, KG of the YES ones, split by
+ * Enquiries filed in the months picked: YES / NO / pending, KG of the YES ones, split by
  * the YES / NO Doer (Sales Co-ordinator), by the Sales Person Name (Marketing Executive) or by
  * the pair of both, and the YES KG by party (Company Master name, else as typed in the sheet).
  */
-export function enquiryStats(list: EnquiryLike[], from: number, to: number, by: EnquiryBy) {
+export function enquiryStats(list: EnquiryLike[], inMonths: (mk: number) => boolean, by: EnquiryBy) {
   const all = blankTotals();
   const people = new Map<string, EnquiryPerson>();
   const party = new Map<string, number>();
   const others = new Map<string, Map<string, number>>();
   for (const e of list) {
     const mk = enquiryMonth(e.date);
-    if (mk === null || mk < from || mk > to) continue;
+    if (mk === null || !inMonths(mk)) continue;
     add(all, e);
     const doer = (e.doer || '').trim() || 'No doer';
     const sp = (e.salesPerson || '').trim() || 'No sales person';
