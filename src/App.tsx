@@ -12,6 +12,7 @@ import CallLog from './pages/CallLog';
 import Dashboard from './pages/Dashboard';
 import PartyDetail from './pages/PartyDetail';
 import NbdCrr from './pages/NbdCrr';
+import TeamDashboard from './pages/TeamDashboard';
 import Enquiries from './pages/Enquiries';
 import ScootSheet from './pages/ScootSheet';
 import SignIn from './pages/SignIn';
@@ -48,6 +49,7 @@ function Pages() {
       <Route path="/party/:code" element={<PartyDetail />} />
       <Route path="/calls" element={<CallLog />} />
       <Route path="/nbd" element={<NbdCrr />} />
+      <Route path="/team" element={<TeamDashboard />} />
       <Route path="/enquiries" element={<Enquiries />} />
       <Route path="*" element={<Navigate to="/scoot" replace />} />
     </Routes>

@@ -1,0 +1,199 @@
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import Grid from '@mui/material/Grid';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
+import { BarChart } from '@mui/x-charts/BarChart';
+import { DataGrid, type GridColDef } from '@mui/x-data-grid';
+import PhoneInTalkOutlined from '@mui/icons-material/PhoneInTalkOutlined';
+import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
+import EventBusyOutlined from '@mui/icons-material/EventBusyOutlined';
+import FiberNewOutlined from '@mui/icons-material/FiberNewOutlined';
+import PersonOffOutlined from '@mui/icons-material/PersonOffOutlined';
+import ShoppingCartOutlined from '@mui/icons-material/ShoppingCartOutlined';
+import DataWarning from '../components/DataWarning';
+import FilterBar from '../components/FilterBar';
+import KpiTile from '../components/KpiTile';
+import PageHeader from '../components/PageHeader';
+import { useData } from '../data/DataContext';
+import type { ScootRow } from '../lib/analytics';
+import { fmtDate, fmtKg, mkLabel, mkMonth, mkYear } from '../lib/format';
+import { newParties, teamStats, type NewParty, type PersonStat } from '../lib/team';
+import { VIZ } from '../theme';
+import { ChartCard } from './Dashboard';
+
+const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
+const dash = (n: number) => (n ? String(n) : '–');
+
+const personCols: GridColDef<PersonStat & { id: string }>[] = [
+  { field: 'name', headerName: 'Name', width: 140 },
+  { field: 'role', headerName: 'Role', width: 160 },
+  { field: 'assigned', headerName: 'Own parties', type: 'number', width: 105, description: 'Parties whose follow up is theirs: Sales Co-ordinator, else Marketing Executive' },
+  { field: 'calls', headerName: 'Calls', type: 'number', width: 80 },
+  { field: 'partiesCalled', headerName: 'Parties called', type: 'number', width: 115 },
+  {
+    field: 'coverage', headerName: 'Own parties called', type: 'number', width: 150,
+    description: 'Of their own parties, how many got at least one call this month',
+    valueGetter: (_v, r) => pct(r.assignedCalled, r.assigned),
+    renderCell: (p) => (p.row.assigned ? `${p.row.assignedCalled} / ${p.row.assigned} · ${p.value}%` : '–'),
+  },
+  { field: 'orderMilega', headerName: 'Order milega', type: 'number', width: 110, valueFormatter: (v: number) => dash(v) },
+  { field: 'noAnswer', headerName: 'Phone nahi utha', type: 'number', width: 130, valueFormatter: (v: number) => dash(v) },
+  { field: 'overdue', headerName: 'Follow ups overdue', type: 'number', width: 150, description: 'Own parties whose last call set a next call / order date that has passed', valueFormatter: (v: number) => dash(v) },
+  { field: 'urgentNotCalled', headerName: 'Urgent, not called', type: 'number', width: 145, valueFormatter: (v: number) => dash(v) },
+  { field: 'lastCall', headerName: 'Last call', width: 110, type: 'date', valueFormatter: (v: Date | null) => (v ? fmtDate(v) : '–') },
+];
+
+const nbdCols: GridColDef<NewParty>[] = [
+  { field: 'name', headerName: 'Party', flex: 1.3, minWidth: 220 },
+  { field: 'code', headerName: 'Code', width: 90 },
+  { field: 'firstMonth', headerName: 'First order', width: 110, valueFormatter: (v: number) => mkLabel(v) },
+  { field: 'firstQty', headerName: 'Qty that month', type: 'number', width: 130, valueFormatter: (v: number) => fmtKg(v) },
+  { field: 'fytdQty', headerName: 'Qty this FY', type: 'number', width: 120, valueFormatter: (v: number) => fmtKg(v) },
+  { field: 'salesCor', headerName: 'Sales Co-ordinator', width: 150 },
+  { field: 'coordinator', headerName: 'Marketing Executive', width: 160 },
+  { field: 'callsThisMonth', headerName: 'Calls this month', type: 'number', width: 130, valueFormatter: (v: number) => dash(v) },
+];
+
+const crrCols: GridColDef<ScootRow>[] = [
+  { field: 'name', headerName: 'Party', flex: 1.3, minWidth: 220 },
+  { field: 'code', headerName: 'Code', width: 90 },
+  { field: 'lastBuyMonth', headerName: 'Last order', width: 110, valueFormatter: (v: number | null) => (v === null ? '–' : mkLabel(v)) },
+  { field: 'lastBuyQty', headerName: 'Qty that month', type: 'number', width: 130, valueFormatter: (v: number) => (v ? fmtKg(v) : '–') },
+  { field: 'salesCor', headerName: 'Sales Co-ordinator', width: 150 },
+  { field: 'coordinator', headerName: 'Marketing Executive', width: 160 },
+  {
+    field: 'lastCall', headerName: 'Last call', flex: 1, minWidth: 200,
+    valueGetter: (_v, r) => (r.lastCall ? `${fmtDate(r.lastCall.date)} · ${r.lastCall.outcome}` : ''),
+    renderCell: (p) => p.value || <Typography variant="body2" color="error">Not called</Typography>,
+  },
+];
+
+/**
+ * Team Dashboard: who called how much this month, follow ups, new parties (NBD) and the
+ * parties that stopped 3 months ago (CRR). Follows the month picker and the filters.
+ */
+export default function TeamDashboard() {
+  const { model, filteredRows, refMonth, salesCors } = useData();
+  const t = useTheme();
+  const viz = t.palette.mode === 'dark' ? VIZ.dark : VIZ.light;
+  const navigate = useNavigate();
+  const [tab, setTab] = useState(0);
+  const open = (code: string) => navigate(`/party/${encodeURIComponent(code)}`);
+
+  const d = useMemo(() => {
+    if (!model) return null;
+    const people = teamStats(filteredRows, model.calls, refMonth, salesCors, new Date()).map((p) => ({ ...p, id: p.name }));
+    const calls = people.reduce((a, p) => a + p.calls, 0);
+    const calledParties = filteredRows.filter((r) => r.callsThisMonth > 0).length;
+    const overdue = people.reduce((a, p) => a + p.overdue, 0);
+    const orders = people.reduce((a, p) => a + p.orderMilega, 0);
+    const nbdAll = newParties(filteredRows, model.partyMonthly, model.cyFyStart, refMonth);
+    const nbdMonth = nbdAll.filter((n) => n.firstMonth === refMonth);
+    const crr = filteredRows.filter((r) => r.nbd);
+    const days = new Date(mkYear(refMonth), mkMonth(refMonth) + 1, 0).getDate();
+    const perDay = new Array(days).fill(0);
+    const codes = new Set(filteredRows.map((r) => r.code));
+    for (const c of model.calls) if (c.monthKey === refMonth && c.date && codes.has(c.code)) perDay[c.date.getDate() - 1]++;
+    return { people, calls, calledParties, overdue, orders, nbdAll, nbdMonth, crr, crrCalled: crr.filter((r) => r.callsThisMonth > 0).length, perDay };
+  }, [model, filteredRows, refMonth, salesCors]);
+
+  if (!model || !d) return null;
+  const callers = d.people.filter((p) => p.calls > 0);
+
+  return (
+    <Box>
+      <PageHeader
+        title="Team Dashboard"
+        subtitle={<>Calls, follow ups, new parties and CRR for <b>{mkLabel(refMonth)}</b> · {filteredRows.length} approved parties</>}
+      />
+      <DataWarning />
+      <FilterBar showSearch={false} />
+
+      <Grid container spacing={2}>
+        <Grid size={{ xs: 6, md: 4, xl: 2 }}>
+          <KpiTile color="primary" icon={<PhoneInTalkOutlined />} label={`Calls · ${mkLabel(refMonth)}`} value={String(d.calls)} sub={`${callers.length} people called`} />
+        </Grid>
+        <Grid size={{ xs: 6, md: 4, xl: 2 }}>
+          <KpiTile color="info" icon={<GroupsOutlined />} label="Parties called" value={`${d.calledParties} / ${filteredRows.length}`} sub={`${pct(d.calledParties, filteredRows.length)}% of approved parties`} />
+        </Grid>
+        <Grid size={{ xs: 6, md: 4, xl: 2 }}>
+          <KpiTile color="success" icon={<ShoppingCartOutlined />} label="Order milega" value={String(d.orders)} sub="sent to Surat Indent" />
+        </Grid>
+        <Grid size={{ xs: 6, md: 4, xl: 2 }}>
+          <KpiTile color="error" icon={<EventBusyOutlined />} label="Follow ups overdue" value={String(d.overdue)} sub="next call / order date has passed" />
+        </Grid>
+        <Grid size={{ xs: 6, md: 4, xl: 2 }}>
+          <KpiTile color="secondary" icon={<FiberNewOutlined />} label={`NBD · ${mkLabel(refMonth)}`} value={String(d.nbdMonth.length)} sub={`${d.nbdAll.length} new parties this FY`} onClick={() => setTab(1)} hint="Show the new parties" />
+        </Grid>
+        <Grid size={{ xs: 6, md: 4, xl: 2 }}>
+          <KpiTile color="warning" icon={<PersonOffOutlined />} label="CRR · stopped 3 months" value={String(d.crr.length)} sub={`${d.crrCalled} called this month`} onClick={() => setTab(2)} hint="Show the parties that stopped 3 months ago" />
+        </Grid>
+
+        <Grid size={{ xs: 12, md: 5 }}>
+          <ChartCard title="Calls by person" subtitle={`${mkLabel(refMonth)} · who logged the call`} height={Math.max(220, callers.length * 34 + 40)}>
+            {callers.length ? (
+              <BarChart
+                layout="horizontal"
+                yAxis={[{ scaleType: 'band', data: callers.map((p) => p.name), width: 110 }]}
+                xAxis={[{ tickMinStep: 1 }]}
+                series={[{ data: callers.map((p) => p.calls), label: 'Calls', color: viz.series[0], valueFormatter: (v) => `${v} calls` }]}
+                hideLegend borderRadius={4} grid={{ vertical: true }} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}
+              />
+            ) : <Typography variant="body2" color="text.secondary">No calls logged this month.</Typography>}
+          </ChartCard>
+        </Grid>
+        <Grid size={{ xs: 12, md: 7 }}>
+          <ChartCard title="Calls per day" subtitle={mkLabel(refMonth)} height={Math.max(220, callers.length * 34 + 40)}>
+            <BarChart
+              xAxis={[{ scaleType: 'band', data: d.perDay.map((_, i) => String(i + 1)), categoryGapRatio: 0.35 }]}
+              yAxis={[{ tickMinStep: 1, width: 32, min: 0, max: Math.max(4, ...d.perDay) }]}
+              series={[{ data: d.perDay, label: 'Calls', color: viz.series[0], valueFormatter: (v) => `${v} calls` }]}
+              hideLegend borderRadius={4} grid={{ horizontal: true }} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}
+            />
+          </ChartCard>
+        </Grid>
+
+        <Grid size={12}>
+          <Card>
+            <CardContent sx={{ pb: 0 }}>
+              <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" allowScrollButtonsMobile>
+                <Tab label={`Team · ${mkLabel(refMonth)}`} />
+                <Tab label={<Box component="span">NBD · new parties <Chip size="small" label={d.nbdAll.length} sx={{ ml: 0.5 }} /></Box>} />
+                <Tab label={<Box component="span">CRR · stopped 3 months <Chip size="small" label={d.crr.length} sx={{ ml: 0.5 }} /></Box>} />
+              </Tabs>
+            </CardContent>
+            <Box sx={{ height: 480 }}>
+              {tab === 0 && (
+                <DataGrid rows={d.people} columns={personCols} density="compact" disableRowSelectionOnClick showToolbar sx={{ border: 0 }}
+                  slotProps={{ toolbar: { csvOptions: { fileName: `team-${mkLabel(refMonth)}`, utf8WithBom: true } } }} />
+              )}
+              {tab === 1 && (
+                <DataGrid rows={d.nbdAll} columns={nbdCols} density="compact" disableRowSelectionOnClick showToolbar
+                  onRowClick={(p) => open(String(p.id))} sx={{ border: 0, '& .MuiDataGrid-row': { cursor: 'pointer' } }}
+                  slotProps={{ toolbar: { csvOptions: { fileName: `nbd-${mkLabel(refMonth)}`, utf8WithBom: true } } }}
+                  localeText={{ noRowsLabel: 'No new party this financial year yet.' }} />
+              )}
+              {tab === 2 && (
+                <DataGrid rows={d.crr} columns={crrCols} getRowId={(r) => r.code} density="compact" disableRowSelectionOnClick showToolbar
+                  onRowClick={(p) => open(String(p.id))} sx={{ border: 0, '& .MuiDataGrid-row': { cursor: 'pointer' } }}
+                  slotProps={{ toolbar: { csvOptions: { fileName: `crr-${mkLabel(refMonth)}`, utf8WithBom: true } } }}
+                  localeText={{ noRowsLabel: 'No party stopped exactly 3 months ago.' }} />
+              )}
+            </Box>
+          </Card>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+            NBD: first bill this financial year (nothing bought last year). CRR: last order 4 months back, nothing in the 3 months since (same as the NBD of CRR page).
+            A party's follow up belongs to its Sales Co-ordinator, else its Marketing Executive.
+          </Typography>
+        </Grid>
+      </Grid>
+    </Box>
+  );
+}

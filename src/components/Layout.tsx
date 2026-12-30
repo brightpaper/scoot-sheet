@@ -22,6 +22,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import MenuIcon from '@mui/icons-material/Menu';
 import DashboardIcon from '@mui/icons-material/Dashboard';
+import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import ListAltIcon from '@mui/icons-material/ListAlt';
 import PhoneIcon from '@mui/icons-material/Phone';
 import AssignmentOutlined from '@mui/icons-material/AssignmentOutlined';
@@ -38,6 +39,7 @@ const DRAWER = 240;
 const NAV = [
   { to: '/scoot', label: 'Scoot Sheet', icon: <ListAltIcon /> },
   { to: '/dashboard', label: 'Dashboard', icon: <DashboardIcon /> },
+  { to: '/team', label: 'Team Dashboard', icon: <GroupsOutlined /> },
   { to: '/nbd', label: 'NBD of CRR', icon: <PersonOffOutlined /> },
   { to: '/enquiries', label: 'Enquiries', icon: <AssignmentOutlined /> },
   { to: '/calls', label: 'Call Log', icon: <PhoneIcon /> },
