@@ -122,6 +122,9 @@ const enqCols = (by: EnquiryBy): GridColDef<EnquiryPerson>[] => [
   { field: 'yesQty', headerName: 'YES qty', type: 'number', width: 115, valueFormatter: (v: number) => (v ? fmtKg(v) : '–') },
 ];
 
+type Source = 'all' | 'indent' | 'factory';
+const SOURCE_NAME: Record<Source, string> = { all: 'Surat Indent + Factory', indent: 'Surat Indent', factory: 'Factory' };
+
 type EnqRow = IndentRow & { id: string; when: Date | null };
 const srcName = (v?: string) => (v === 'factory' ? 'Factory' : 'Surat Indent');
 const enqDateCol: GridColDef<EnqRow> = { field: 'when', headerName: 'Enquiry', width: 105, type: 'date', valueFormatter: (v: Date | null) => (v ? fmtDate(v) : '–') };
@@ -171,11 +174,11 @@ const partyConvCols: GridColDef<PartyConversion>[] = [
  * Surat Indent and Factory enquiries of this company's parties: how many got YES / NO, the YES quantity,
  * per Doer (Sales Co-ordinator) or Sales Person (Marketing Executive), and YES KG per mill.
  */
-function EnquirySection({ companyId, codes, inMonths, when, palette, trendMonths }: { companyId: string; codes: Set<string>; inMonths: (mk: number) => boolean; when: string; palette: string[]; trendMonths: number[] }) {
+function EnquirySection({ companyId, codes, inMonths, when, palette, trendMonths, source, by }: {
+  companyId: string; codes: Set<string>; inMonths: (mk: number) => boolean; when: string; palette: string[]; trendMonths: number[]; source: Source; by: EnquiryBy;
+}) {
   const [list, setList] = useState<IndentRow[] | null>(null);
   const [err, setErr] = useState('');
-  const [by, setBy] = useState<EnquiryBy>('doer');
-  const [source, setSource] = useState<'all' | 'indent' | 'factory'>('all');
   const [warnings, setWarnings] = useState<string[]>([]);
   useEffect(() => {
     let live = true;
@@ -200,31 +203,11 @@ function EnquirySection({ companyId, codes, inMonths, when, palette, trendMonths
     const no = picked.filter((e) => e.status === 'NO');
     return { pending, no, parties: partyConversion(mine, inMonths) };
   }, [mine, inMonths]);
-  const sourceName = source === 'indent' ? 'Surat Indent' : source === 'factory' ? 'Factory' : 'Surat Indent + Factory';
+  const sourceName = SOURCE_NAME[source];
   const decided = s ? s.yes + s.no : 0;
 
   return (
     <>
-      <Grid size={12}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between', mt: 1 }}>
-          <Box>
-            <Typography variant="h6">CRR ({sourceName})</Typography>
-            <Typography variant="caption" color="text.secondary">Order Status YES / NO of the enquiries filed in {when}</Typography>
-          </Box>
-          <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-            <ToggleButtonGroup size="small" exclusive value={source} onChange={(_, v) => v && setSource(v)}>
-              <ToggleButton value="all">All</ToggleButton>
-              <ToggleButton value="indent">Surat Indent</ToggleButton>
-              <ToggleButton value="factory">Factory</ToggleButton>
-            </ToggleButtonGroup>
-            <ToggleButtonGroup size="small" exclusive value={by} onChange={(_, v) => v && setBy(v)}>
-              <ToggleButton value="doer">By Doer</ToggleButton>
-              <ToggleButton value="salesPerson">By Sales Person</ToggleButton>
-              <ToggleButton value="both">Both</ToggleButton>
-            </ToggleButtonGroup>
-          </Stack>
-        </Stack>
-      </Grid>
       {warnings.map((w) => <Grid key={w} size={12}><Alert severity="warning">{w}</Alert></Grid>)}
       {err ? <Grid size={12}><Alert severity="error">Enquiries could not be read: {err}</Alert></Grid>
         : !s ? <Grid size={12}><Typography variant="body2" color="text.secondary">Reading enquiries…</Typography></Grid> : (
@@ -308,6 +291,8 @@ export default function TeamDashboard() {
   const view: View = VIEWS.some((v) => v.id === params.get('view')) ? (params.get('view') as View) : 'calls';
   const setView = (v: View) => setParams(v === 'calls' ? {} : { view: v }, { replace: true });
   const [crrTab, setCrrTab] = useState(0);
+  const [source, setSource] = useState<Source>('all');
+  const [by, setBy] = useState<EnquiryBy>('doer');
   // the lost / stopped lists start folded away
   const [showLists, setShowLists] = useState(false);
   const openList = (i: number) => { setCrrTab(i); setShowLists(true); };
@@ -355,22 +340,49 @@ export default function TeamDashboard() {
 
   return (
     <Box>
-      <PageHeader
-        title="Team Dashboard"
-        subtitle={view === 'calls'
-          ? <>Calls and follow ups for <b>{mkLabel(refMonth)}</b> · {filteredRows.length} approved parties</>
-          : view === 'crr'
-            ? <>Existing parties: enquiries to orders (Surat Indent + Factory) and retention · <b>{when}</b></>
-            : <>New clients: leads to orders and first bills · <b>{when}</b></>}
-        actions={<>
-          <TextField select size="small" label="View" value={view} onChange={(e) => setView(e.target.value as View)} sx={{ minWidth: 200 }}>
-            {VIEWS.map((v) => <MenuItem key={v.id} value={v.id}>{v.label}</MenuItem>)}
-          </TextField>
-          {view !== 'calls' && <MonthMultiSelect months={options} value={months} onChange={setMonths} fy={fy} />}
-        </>}
-      />
-      <DataWarning />
-      {view !== 'nbd' && <FilterBar showSearch={false} />}
+      {/* frozen on desktop: title, view / months, filters (and the CRR switches) stay while the rest scrolls */}
+      <Box sx={{
+        position: { md: 'sticky' }, top: { md: 64 }, zIndex: 3, bgcolor: 'background.default',
+        mx: { md: -3 }, px: { md: 3 }, mt: { md: -3 }, pt: { md: 3 }, mb: 2,
+        borderBottom: { md: 1 }, borderColor: { md: 'divider' },
+      }}>
+        <PageHeader
+          title="Team Dashboard"
+          subtitle={view === 'calls'
+            ? <>Calls and follow ups for <b>{mkLabel(refMonth)}</b> · {filteredRows.length} approved parties</>
+            : view === 'crr'
+              ? <>Existing parties: enquiries to orders (Surat Indent + Factory) and retention · <b>{when}</b></>
+              : <>New clients: leads to orders and first bills · <b>{when}</b></>}
+          actions={<>
+            <TextField select size="small" label="View" value={view} onChange={(e) => setView(e.target.value as View)} sx={{ minWidth: 200 }}>
+              {VIEWS.map((v) => <MenuItem key={v.id} value={v.id}>{v.label}</MenuItem>)}
+            </TextField>
+            {view !== 'calls' && <MonthMultiSelect months={options} value={months} onChange={setMonths} fy={fy} />}
+          </>}
+        />
+        <DataWarning />
+        {view !== 'nbd' && <FilterBar showSearch={false} />}
+        {view === 'crr' && (
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between', pb: 1.5 }}>
+            <Box>
+              <Typography variant="h6">CRR ({SOURCE_NAME[source]})</Typography>
+              <Typography variant="caption" color="text.secondary">Order Status YES / NO of the enquiries filed in {when}</Typography>
+            </Box>
+            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+              <ToggleButtonGroup size="small" exclusive value={source} onChange={(_, v) => v && setSource(v)}>
+                <ToggleButton value="all">All</ToggleButton>
+                <ToggleButton value="indent">Surat Indent</ToggleButton>
+                <ToggleButton value="factory">Factory</ToggleButton>
+              </ToggleButtonGroup>
+              <ToggleButtonGroup size="small" exclusive value={by} onChange={(_, v) => v && setBy(v)}>
+                <ToggleButton value="doer">By Doer</ToggleButton>
+                <ToggleButton value="salesPerson">By Sales Person</ToggleButton>
+                <ToggleButton value="both">Both</ToggleButton>
+              </ToggleButtonGroup>
+            </Stack>
+          </Stack>
+        )}
+      </Box>
 
       <Grid container spacing={2}>
         {view === 'calls' && (<>
@@ -424,7 +436,7 @@ export default function TeamDashboard() {
         </>)}
 
         {view === 'crr' && (<>
-          <EnquirySection companyId={companyId} codes={codes} inMonths={inMonths} when={when} palette={viz.series} trendMonths={fy} />
+          <EnquirySection companyId={companyId} codes={codes} inMonths={inMonths} when={when} palette={viz.series} trendMonths={fy} source={source} by={by} />
           <Grid size={{ xs: 12, md: 6 }}>
             <KpiTile color="warning" icon={<LoyaltyOutlined />} label={`Customer retention · Apr–${mkLabel(refMonth)}`} value={d.crr.base ? `${pct(d.crr.retained, d.crr.base)}%` : '–'}
               sub={`${d.crr.retained} of ${d.crr.base} last-FY parties bought again · ${d.crr.lost.length} lost (${fmtMT(d.crr.lost.reduce((a, l) => a + l.lyQty, 0))} last FY)`} onClick={() => openList(0)} hint="Show the lost parties" />
