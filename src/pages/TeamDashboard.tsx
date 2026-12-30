@@ -107,21 +107,26 @@ const crrCols: GridColDef<ScootRow>[] = [
 ];
 
 const enqCols = (by: EnquiryBy): GridColDef<EnquiryPerson>[] => [
-  { field: 'name', headerName: by === 'salesPerson' ? 'Marketing Executive' : 'Sales Co-ordinator', width: 150 },
-  ...(by === 'both' ? [{ field: 'exec', headerName: 'Marketing Executive', width: 150 } as GridColDef<EnquiryPerson>] : []),
-  ...(by === 'both' ? [] : [{
-    field: 'others', headerName: by === 'doer' ? 'Sales Person (enquiries)' : 'Doer (enquiries)', flex: 1, minWidth: 260,
-    description: by === 'doer' ? 'Marketing Executives on these enquiries, with how many each' : 'Sales Co-ordinators who handled these enquiries, with how many each',
-  } as GridColDef<EnquiryPerson>]),
-  { field: 'total', headerName: 'Enquiries', type: 'number', width: 95 },
-  { field: 'yes', headerName: 'YES', type: 'number', width: 70 },
-  { field: 'no', headerName: 'NO', type: 'number', width: 70 },
-  { field: 'pending', headerName: 'Pending', type: 'number', width: 85, valueFormatter: (v: number) => dash(v) },
   {
-    field: 'yesPct', headerName: 'YES %', type: 'number', width: 85, description: 'YES out of the enquiries that got a YES or NO',
+    field: 'name', headerName: by === 'salesPerson' ? 'Marketing Executive' : 'Sales Co-ordinator', flex: 1, minWidth: 150,
+    description: by === 'both' ? undefined : by === 'doer' ? 'Under the name: the Sales Persons on these enquiries, with how many each' : 'Under the name: the Doers who handled these enquiries, with how many each',
+    renderCell: (p) => (
+      <Box sx={{ py: 0.75, lineHeight: 1.3 }}>
+        <div>{p.row.name}</div>
+        {by !== 'both' && p.row.others && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', whiteSpace: 'normal' }}>{p.row.others}</Typography>}
+      </Box>
+    ),
+  },
+  ...(by === 'both' ? [{ field: 'exec', headerName: 'Marketing Executive', width: 150 } as GridColDef<EnquiryPerson>] : []),
+  { field: 'total', headerName: 'Enquiries', type: 'number', width: 88 },
+  { field: 'yes', headerName: 'YES', type: 'number', width: 60 },
+  { field: 'no', headerName: 'NO', type: 'number', width: 60 },
+  { field: 'pending', headerName: 'Pending', type: 'number', width: 80, valueFormatter: (v: number) => dash(v) },
+  {
+    field: 'yesPct', headerName: 'YES %', type: 'number', width: 75, description: 'YES out of the enquiries that got a YES or NO',
     valueGetter: (_v, r) => (r.yes + r.no ? pct(r.yes, r.yes + r.no) : null), valueFormatter: (v: number | null) => (v === null ? '–' : `${v}%`),
   },
-  { field: 'yesQty', headerName: 'YES qty', type: 'number', width: 120, valueFormatter: (v: number) => (v ? fmtKg(v) : '–') },
+  { field: 'yesQty', headerName: 'YES qty', type: 'number', width: 115, valueFormatter: (v: number) => (v ? fmtKg(v) : '–') },
 ];
 
 /**
@@ -181,21 +186,22 @@ function EnquirySection({ companyId, codes, refMonth, cyFyStart, color }: { comp
           <Grid size={{ xs: 6, md: 3 }}>
             <KpiTile color="secondary" icon={<ScaleOutlined />} label="YES quantity" value={fmtMT(s.yesQty)} sub={`${fmtKg(s.yesQty)} on ${s.yes} orders`} />
           </Grid>
-          <Grid size={12}>
-            <Card>
-              <Box sx={{ height: Math.max(220, s.people.length * 36 + 110) }}>
-                <DataGrid rows={s.people} columns={enqCols(by)} density="compact" disableRowSelectionOnClick hideFooter showToolbar sx={{ border: 0 }}
+          <Grid size={{ xs: 12, md: 7 }}>
+            <Card sx={{ height: '100%' }}>
+              <Box sx={{ height: Math.max(260, s.people.length * (by === 'both' ? 36 : 64) + 110) }}>
+                <DataGrid rows={s.people} columns={enqCols(by)} getRowHeight={() => 'auto'} density="compact" disableRowSelectionOnClick hideFooter showToolbar
+                  sx={{ border: 0, '& .MuiDataGrid-cell': { display: 'flex', alignItems: 'center' } }}
                   slotProps={{ toolbar: { csvOptions: { fileName: `enquiries-${by}-${when}`, utf8WithBom: true } } }}
                   localeText={{ noRowsLabel: `No enquiry filed in ${when}.` }} />
               </Box>
             </Card>
           </Grid>
-          <Grid size={12}>
+          <Grid size={{ xs: 12, md: 5 }}>
             <ChartCard title="YES quantity by supplier (MT)" subtitle={when} height={Math.max(200, s.suppliers.slice(0, 10).length * 34 + 40)}>
               {s.suppliers.length ? (
                 <BarChart
                   layout="horizontal"
-                  yAxis={[{ scaleType: 'band', data: s.suppliers.slice(0, 10).map(([k]) => (k.length > 34 ? k.slice(0, 33) + '…' : k)), width: 240 }]}
+                  yAxis={[{ scaleType: 'band', data: s.suppliers.slice(0, 10).map(([k]) => (k.length > 24 ? k.slice(0, 23) + '…' : k)), width: 170 }]}
                   xAxis={[{ valueFormatter: (v: number) => String(Math.round(v / 1000)) }]}
                   series={[{ data: s.suppliers.slice(0, 10).map(([, q]) => q), label: 'YES qty', color, valueFormatter: (v) => fmtKg(v ?? 0) }]}
                   hideLegend borderRadius={4} grid={{ vertical: true }} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}
