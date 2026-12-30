@@ -6,6 +6,9 @@ import CardContent from '@mui/material/CardContent';
 import Alert from '@mui/material/Alert';
 import Chip from '@mui/material/Chip';
 import Stack from '@mui/material/Stack';
+import Button from '@mui/material/Button';
+import ExpandMore from '@mui/icons-material/ExpandMore';
+import ExpandLess from '@mui/icons-material/ExpandLess';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Grid from '@mui/material/Grid';
@@ -80,7 +83,7 @@ const lostCols: GridColDef<LostParty>[] = [
   { field: 'coordinator', headerName: 'Marketing Executive', width: 160 },
   {
     field: 'lastCall', headerName: 'Last call', flex: 1, minWidth: 200,
-    renderCell: (p) => p.value || <Typography variant="body2" color="error">Not called</Typography>,
+    renderCell: (p) => p.value || <Box component="span" sx={{ color: 'error.main' }}>Not called</Box>,
   },
 ];
 
@@ -95,7 +98,7 @@ const crrCols: GridColDef<ScootRow>[] = [
   {
     field: 'lastCall', headerName: 'Last call', flex: 1, minWidth: 200,
     valueGetter: (_v, r) => (r.lastCall ? `${fmtDate(r.lastCall.date)} · ${r.lastCall.outcome}` : ''),
-    renderCell: (p) => p.value || <Typography variant="body2" color="error">Not called</Typography>,
+    renderCell: (p) => p.value || <Box component="span" sx={{ color: 'error.main' }}>Not called</Box>,
   },
 ];
 
@@ -243,6 +246,10 @@ export default function TeamDashboard() {
   const view: View = VIEWS.some((v) => v.id === params.get('view')) ? (params.get('view') as View) : 'calls';
   const setView = (v: View) => setParams(v === 'calls' ? {} : { view: v }, { replace: true });
   const [crrTab, setCrrTab] = useState(0);
+  // the lost / stopped lists fold away; the choice is remembered on this device
+  const [showLists, setShowLists] = useState(() => localStorage.getItem('team.crrLists') !== 'hide');
+  const toggleLists = (v: boolean) => { setShowLists(v); localStorage.setItem('team.crrLists', v ? 'show' : 'hide'); };
+  const openList = (i: number) => { setCrrTab(i); toggleLists(true); };
   const open = (code: string) => navigate(`/party/${encodeURIComponent(code)}`);
 
   // months picked for CRR / NBD: one or more; back to the top month whenever that changes
@@ -360,21 +367,26 @@ export default function TeamDashboard() {
           <EnquirySection companyId={companyId} codes={codes} inMonths={inMonths} when={when} palette={viz.series} />
           <Grid size={{ xs: 12, md: 6 }}>
             <KpiTile color="warning" icon={<LoyaltyOutlined />} label={`Customer retention · Apr–${mkLabel(refMonth)}`} value={d.crr.base ? `${pct(d.crr.retained, d.crr.base)}%` : '–'}
-              sub={`${d.crr.retained} of ${d.crr.base} last-FY parties bought again · ${d.crr.lost.length} lost`} onClick={() => setCrrTab(0)} hint="Show the lost parties" />
+              sub={`${d.crr.retained} of ${d.crr.base} last-FY parties bought again · ${d.crr.lost.length} lost`} onClick={() => openList(0)} hint="Show the lost parties" />
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <KpiTile color="error" icon={<PersonOffOutlined />} label="Stopped 3 months" value={String(d.stopped.length)}
-              sub={`last order 4 months back · ${d.stopped.filter((r) => r.callsThisMonth > 0).length} called this month`} onClick={() => setCrrTab(1)} hint="Show the parties" />
+              sub={`last order 4 months back · ${d.stopped.filter((r) => r.callsThisMonth > 0).length} called this month`} onClick={() => openList(1)} hint="Show the parties" />
           </Grid>
           <Grid size={12}>
             <Card>
-              <CardContent sx={{ pb: 0 }}>
-                <Tabs value={crrTab} onChange={(_, v) => setCrrTab(v)} variant="scrollable" allowScrollButtonsMobile>
-                  <Tab label={<Box component="span">Lost parties <Chip size="small" label={d.crr.lost.length} sx={{ ml: 0.5 }} /></Box>} />
-                  <Tab label={<Box component="span">Stopped 3 months <Chip size="small" label={d.stopped.length} sx={{ ml: 0.5 }} /></Box>} />
-                </Tabs>
+              <CardContent sx={{ pb: showLists ? 0 : undefined }}>
+                <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Tabs value={crrTab} onChange={(_, v) => openList(v)} variant="scrollable" allowScrollButtonsMobile sx={{ minWidth: 0 }}>
+                    <Tab label={<Box component="span">Lost parties <Chip size="small" label={d.crr.lost.length} sx={{ ml: 0.5 }} /></Box>} />
+                    <Tab label={<Box component="span">Stopped 3 months <Chip size="small" label={d.stopped.length} sx={{ ml: 0.5 }} /></Box>} />
+                  </Tabs>
+                  <Button size="small" onClick={() => toggleLists(!showLists)} endIcon={showLists ? <ExpandLess /> : <ExpandMore />} sx={{ flexShrink: 0 }}>
+                    {showLists ? 'Hide' : 'Show'}
+                  </Button>
+                </Stack>
               </CardContent>
-              <Box sx={{ height: 480 }}>
+              {showLists && <Box sx={{ height: 480 }}>
                 {crrTab === 0 && (
                   <DataGrid rows={d.crr.lost} columns={lostCols} density="compact" disableRowSelectionOnClick showToolbar
                     onRowClick={(p) => open(String(p.id))} sx={{ border: 0, '& .MuiDataGrid-row': { cursor: 'pointer' } }}
@@ -387,7 +399,7 @@ export default function TeamDashboard() {
                     slotProps={{ toolbar: { csvOptions: { fileName: `stopped-3-months-${mkLabel(refMonth)}`, utf8WithBom: true } } }}
                     localeText={{ noRowsLabel: 'No party stopped exactly 3 months ago.' }} />
                 )}
-              </Box>
+              </Box>}
             </Card>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
               Enquiries: Surat Indent and the Factory FMS, by enquiry date, for the months picked. Customer retention: of the parties that bought last financial year,
