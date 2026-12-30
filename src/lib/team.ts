@@ -155,7 +155,7 @@ export function retention(rows: ScootRow[], partyMonthly: Map<string, Map<number
 
 /* ---------- Surat Indent enquiries (Order Status YES / NO) ---------- */
 
-export interface EnquiryLike { eq: string; date: string; status: string; qty: string; supplier: string; salesPerson: string; doer?: string; code: string }
+export interface EnquiryLike { eq: string; date: string; status: string; qty: string; party: string; partyName?: string; salesPerson: string; doer?: string; code: string }
 
 /** "dd/MM/yyyy …" -> month key (year * 12 + month index), null when unreadable. */
 export function enquiryMonth(date: string): number | null {
@@ -188,12 +188,12 @@ const add = (t: EnquiryTotals, e: EnquiryLike) => {
 /**
  * Enquiries filed in the months [from, to]: YES / NO / pending, KG of the YES ones, split by
  * the YES / NO Doer (Sales Co-ordinator), by the Sales Person Name (Marketing Executive) or by
- * the pair of both, and the YES KG by supplier (mill).
+ * the pair of both, and the YES KG by party (Company Master name, else as typed in the sheet).
  */
 export function enquiryStats(list: EnquiryLike[], from: number, to: number, by: EnquiryBy) {
   const all = blankTotals();
   const people = new Map<string, EnquiryPerson>();
-  const supplier = new Map<string, number>();
+  const party = new Map<string, number>();
   const others = new Map<string, Map<string, number>>();
   for (const e of list) {
     const mk = enquiryMonth(e.date);
@@ -212,8 +212,8 @@ export function enquiryStats(list: EnquiryLike[], from: number, to: number, by: 
     oc.set(o, (oc.get(o) ?? 0) + 1);
     others.set(key, oc);
     if (e.status.trim().toUpperCase() === 'YES') {
-      const s = e.supplier.trim() || '(no supplier)';
-      supplier.set(s, (supplier.get(s) ?? 0) + qtyOf(e.qty));
+      const n = (e.partyName || e.party).trim() || '(no party)';
+      party.set(n, (party.get(n) ?? 0) + qtyOf(e.qty));
     }
   }
   for (const [key, p] of people) {
@@ -222,6 +222,6 @@ export function enquiryStats(list: EnquiryLike[], from: number, to: number, by: 
   return {
     ...all,
     people: [...people.values()].sort((a, b) => b.total - a.total),
-    suppliers: [...supplier.entries()].filter(([, q]) => q > 0).sort((a, b) => b[1] - a[1]),
+    parties: [...party.entries()].filter(([, q]) => q > 0).sort((a, b) => b[1] - a[1]),
   };
 }

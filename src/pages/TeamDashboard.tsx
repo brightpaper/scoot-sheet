@@ -12,6 +12,8 @@ import Grid from '@mui/material/Grid';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import Typography from '@mui/material/Typography';
+import TextField from '@mui/material/TextField';
+import MenuItem from '@mui/material/MenuItem';
 import { useTheme } from '@mui/material/styles';
 import { BarChart } from '@mui/x-charts/BarChart';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
@@ -34,7 +36,7 @@ import { useData } from '../data/DataContext';
 import type { ScootRow } from '../lib/analytics';
 import { fmtDate, fmtKg, fmtMT, mkLabel, mkMonth, mkYear } from '../lib/format';
 import { fetchAllEnquiries, type IndentRow } from '../lib/api';
-import { enquiryStats, newParties, retention, teamStats, type EnquiryBy, type EnquiryPerson, type LostParty, type NewParty, type PersonStat } from '../lib/team';
+import { enquiryMonth, enquiryStats, newParties, retention, teamStats, type EnquiryBy, type EnquiryPerson, type LostParty, type NewParty, type PersonStat } from '../lib/team';
 import { VIZ } from '../theme';
 import { ChartCard } from './Dashboard';
 
@@ -136,7 +138,9 @@ const enqCols = (by: EnquiryBy): GridColDef<EnquiryPerson>[] => [
 function EnquirySection({ companyId, codes, refMonth, cyFyStart, color }: { companyId: string; codes: Set<string>; refMonth: number; cyFyStart: number; color: string }) {
   const [list, setList] = useState<IndentRow[] | null>(null);
   const [err, setErr] = useState('');
-  const [period, setPeriod] = useState<'month' | 'fy'>('month');
+  // a month picked here, or 'fy' = April .. the month chosen at the top; follows the top month when that changes
+  const [period, setPeriod] = useState<number | 'fy'>(refMonth);
+  useEffect(() => setPeriod(refMonth), [refMonth]);
   const [by, setBy] = useState<EnquiryBy>('doer');
   const [source, setSource] = useState<'all' | 'indent' | 'factory'>('all');
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -150,10 +154,19 @@ function EnquirySection({ companyId, codes, refMonth, cyFyStart, color }: { comp
   }, [companyId]);
 
   const s = useMemo(() => (list
-    ? enquiryStats(list.filter((e) => codes.has(e.code) && (source === 'all' || (e.source ?? 'indent') === source)), period === 'fy' ? cyFyStart : refMonth, refMonth, by)
+    ? enquiryStats(list.filter((e) => codes.has(e.code) && (source === 'all' || (e.source ?? 'indent') === source)), period === 'fy' ? cyFyStart : period, period === 'fy' ? refMonth : period, by)
     : null), [list, codes, source, period, by, refMonth, cyFyStart]);
+  // months that have an enquiry of these parties, newest first (the top month always listed)
+  const months = useMemo(() => {
+    const set = new Set<number>([refMonth]);
+    for (const e of list ?? []) {
+      const mk = codes.has(e.code) ? enquiryMonth(e.date) : null;
+      if (mk !== null) set.add(mk);
+    }
+    return [...set].sort((a, b) => b - a);
+  }, [list, codes, refMonth]);
   const sourceName = source === 'indent' ? 'Surat Indent' : source === 'factory' ? 'Factory' : 'Surat Indent + Factory';
-  const when = period === 'fy' ? `Apr–${mkLabel(refMonth)}` : mkLabel(refMonth);
+  const when = period === 'fy' ? `Apr–${mkLabel(refMonth)}` : mkLabel(period);
   const decided = s ? s.yes + s.no : 0;
 
   return (
@@ -170,10 +183,10 @@ function EnquirySection({ companyId, codes, refMonth, cyFyStart, color }: { comp
               <ToggleButton value="indent">Surat Indent</ToggleButton>
               <ToggleButton value="factory">Factory</ToggleButton>
             </ToggleButtonGroup>
-            <ToggleButtonGroup size="small" exclusive value={period} onChange={(_, v) => v && setPeriod(v)}>
-              <ToggleButton value="month">{mkLabel(refMonth)}</ToggleButton>
-              <ToggleButton value="fy">This FY</ToggleButton>
-            </ToggleButtonGroup>
+            <TextField select size="small" label="Month" value={period} onChange={(e) => setPeriod(e.target.value === 'fy' ? 'fy' : Number(e.target.value))} sx={{ minWidth: 150 }}>
+              <MenuItem value="fy">This FY · Apr–{mkLabel(refMonth)}</MenuItem>
+              {months.map((m) => <MenuItem key={m} value={m}>{mkLabel(m)}</MenuItem>)}
+            </TextField>
             <ToggleButtonGroup size="small" exclusive value={by} onChange={(_, v) => v && setBy(v)}>
               <ToggleButton value="doer">By Doer</ToggleButton>
               <ToggleButton value="salesPerson">By Sales Person</ToggleButton>
@@ -209,13 +222,13 @@ function EnquirySection({ companyId, codes, refMonth, cyFyStart, color }: { comp
             </Card>
           </Grid>
           <Grid size={{ xs: 12, md: 5 }}>
-            <ChartCard title="YES quantity by supplier / factory (MT)" subtitle={when} height={Math.max(200, s.suppliers.slice(0, 10).length * 34 + 40)}>
-              {s.suppliers.length ? (
+            <ChartCard title="YES quantity by party (MT)" subtitle={`${when} · top 10`} height={Math.max(200, s.parties.slice(0, 10).length * 34 + 40)}>
+              {s.parties.length ? (
                 <BarChart
                   layout="horizontal"
-                  yAxis={[{ scaleType: 'band', data: s.suppliers.slice(0, 10).map(([k]) => (k.length > 24 ? k.slice(0, 23) + '…' : k)), width: 170 }]}
+                  yAxis={[{ scaleType: 'band', data: s.parties.slice(0, 10).map(([k]) => (k.length > 24 ? k.slice(0, 23) + '…' : k)), width: 170 }]}
                   xAxis={[{ valueFormatter: (v: number) => String(Math.round(v / 1000)) }]}
-                  series={[{ data: s.suppliers.slice(0, 10).map(([, q]) => q), label: 'YES qty', color, valueFormatter: (v) => fmtKg(v ?? 0) }]}
+                  series={[{ data: s.parties.slice(0, 10).map(([, q]) => q), label: 'YES qty', color, valueFormatter: (v) => fmtKg(v ?? 0) }]}
                   hideLegend borderRadius={4} grid={{ vertical: true }} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}
                 />
               ) : <Typography variant="body2" color="text.secondary">No YES order in {when}.</Typography>}

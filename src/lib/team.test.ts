@@ -60,19 +60,19 @@ describe('retention (CRR)', () => {
 });
 
 describe('enquiryStats', () => {
-  const e = (date: string, status: string, qty = '', doer = 'SALESCO01', supplier = 'MILL A') =>
-    ({ eq: 'EQ', date, status, qty, supplier, salesPerson: 'Suresh', doer, code: 'A' });
-  it('counts YES / NO / pending in the months asked, YES KG by person and supplier', () => {
+  const e = (date: string, status: string, qty = '', doer = 'SALESCO01', party = 'PARTY A') =>
+    ({ eq: 'EQ', date, status, qty, party, partyName: party === 'PARTY A' ? 'PARTY A PVT LTD' : '', salesPerson: 'Suresh', doer, code: 'A' });
+  it('counts YES / NO / pending in the months asked, YES KG by person and party', () => {
     const dec = 2026 * 12 + 11;
     const list = [
-      e('05/12/2026 10:00:00', 'YES', '20,000'), e('06/12/2026', 'yes', '5000', 'DEV', 'MILL B'),
+      e('05/12/2026 10:00:00', 'YES', '20,000'), e('06/12/2026', 'yes', '5000', 'DEV', 'PARTY B'),
       e('07/12/2026', 'NO'), e('08/12/2026', ''), e('30/11/2026', 'YES', '9999'),
     ];
     const s = enquiryStats(list, dec, dec, 'doer');
     expect(s).toMatchObject({ total: 4, yes: 2, no: 1, pending: 1, yesQty: 25000 });
     expect(s.people.find((p) => p.name === 'SALESCO01')).toMatchObject({ total: 3, yes: 1, no: 1, pending: 1, yesQty: 20000 });
     expect(s.people.find((p) => p.name === 'SALESCO01')?.others).toBe('Suresh 3');
-    expect(s.suppliers).toEqual([['MILL A', 20000], ['MILL B', 5000]]);
+    expect(s.parties).toEqual([['PARTY A PVT LTD', 20000], ['PARTY B', 5000]]);
     const both = enquiryStats(list, dec, dec, 'both').people;
     expect(both.every((p) => p.exec === 'Suresh')).toBe(true);
     expect(both.map((p) => p.name).sort()).toEqual(s.people.map((p) => p.name).sort());
