@@ -117,7 +117,8 @@ const crrCols: GridColDef<ScootRow>[] = [
   },
 ];
 
-const enqCols = (by: EnquiryBy): GridColDef<EnquiryPerson>[] => [
+// noSale: the last sale month, when the sale data reaches none of the months picked (no bill to show yet)
+const enqCols = (by: EnquiryBy, noSale = ''): GridColDef<EnquiryPerson>[] => [
   {
     field: 'name', headerName: by === 'salesPerson' ? 'Marketing Executive' : 'Sales Co-ordinator', flex: 1, minWidth: 150,
     description: by === 'both' ? undefined : by === 'doer' ? 'Under the name: the Sales Persons on these enquiries, with how many each' : 'Under the name: the Doers who handled these enquiries, with how many each',
@@ -144,7 +145,7 @@ const enqCols = (by: EnquiryBy): GridColDef<EnquiryPerson>[] => [
     renderCell: (p) => (
       <Box sx={{ py: 0.75, lineHeight: 1.3, textAlign: 'right', width: '100%' }}>
         <div>{p.row.yesQty ? fmtKg(p.row.yesQty) : '–'}</div>
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{p.row.billedAmt ? fmtINRShort(p.row.billedAmt) : '₹ –'}</Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{p.row.billedAmt ? fmtINRShort(p.row.billedAmt) : noSale ? `Sale to ${noSale}` : '₹ –'}</Typography>
       </Box>
     ),
   },
@@ -203,8 +204,8 @@ const partyConvCols: GridColDef<PartyConversion>[] = [
  * Surat Indent and Factory enquiries of this company's parties: how many got YES / NO, the YES quantity,
  * per Doer (Sales Co-ordinator) or Sales Person (Marketing Executive), and YES KG per mill.
  */
-function EnquirySection({ companyId, codes, inMonths, when, palette, trendMonths, source, by, version, billed }: {
-  companyId: string; codes: Set<string>; inMonths: (mk: number) => boolean; billed: (code: string) => number; when: string; palette: string[]; trendMonths: number[]; source: Source; by: EnquiryBy;
+function EnquirySection({ companyId, codes, inMonths, when, palette, trendMonths, source, by, version, billed, noSale }: {
+  companyId: string; codes: Set<string>; inMonths: (mk: number) => boolean; billed: (code: string) => number; noSale: string; when: string; palette: string[]; trendMonths: number[]; source: Source; by: EnquiryBy;
   version: unknown; // changes when the page data is reloaded: read again (the refresh button clears the cache)
 }) {
   const [list, setList] = useState<IndentRow[] | null>(null);
@@ -252,7 +253,7 @@ function EnquirySection({ companyId, codes, inMonths, when, palette, trendMonths
             <KpiTile color="error" icon={<HighlightOff />} label="NO · order lost" value={decided ? `${pct(s.no, decided)}%` : '–'} sub={`${s.no} of ${decided} answered`} />
           </Grid>
           <Grid size={{ xs: 6, md: 3 }}>
-            <KpiTile color="secondary" icon={<ScaleOutlined />} label="YES quantity" value={fmtMT(s.yesQty)} sub={`${fmtKg(s.yesQty)} on ${s.yes} orders · ${fmtINRShort(s.billedAmt)} billed`} />
+            <KpiTile color="secondary" icon={<ScaleOutlined />} label="YES quantity" value={fmtMT(s.yesQty)} sub={`${fmtKg(s.yesQty)} on ${s.yes} orders · ${noSale ? `billed: sale data only up to ${noSale}` : `${fmtINRShort(s.billedAmt)} billed`}`} />
           </Grid>
           <Grid size={12}>
             <MonthTrendChart title="Enquiries by month" what="enquiries" trend={trend} note={sourceName} />
@@ -260,7 +261,7 @@ function EnquirySection({ companyId, codes, inMonths, when, palette, trendMonths
           <Grid size={{ xs: 12, md: 7 }}>
             <Card sx={{ height: '100%' }}>
               <Box sx={{ height: Math.max(260, s.people.length * (by === 'both' ? 36 : 64) + 110) }}>
-                <DataGrid rows={s.people} columns={enqCols(by)} columnVisibilityModel={{ billedAmt: false }} getRowHeight={() => 'auto'} density="compact" disableRowSelectionOnClick hideFooter showToolbar
+                <DataGrid rows={s.people} columns={enqCols(by, noSale)} columnVisibilityModel={{ billedAmt: false }} getRowHeight={() => 'auto'} density="compact" disableRowSelectionOnClick hideFooter showToolbar
                   sx={{ ...readOnlyGridSx, '& .MuiDataGrid-cell': { display: 'flex', alignItems: 'center' } }}
                   slotProps={{ toolbar: { csvOptions: { fileName: `enquiries-${by}-${when}`, utf8WithBom: true } } }}
                   localeText={{ noRowsLabel: `No enquiry filed in ${when}.` }} />
@@ -492,7 +493,7 @@ export default function TeamDashboard() {
         </>)}
 
         {view === 'crr' && (<>
-          <EnquirySection companyId={companyId} codes={codes} inMonths={inMonths} billed={billedAmt} when={when} palette={viz.series} trendMonths={fy} source={source} by={by} version={data} />
+          <EnquirySection companyId={companyId} codes={codes} inMonths={inMonths} billed={billedAmt} noSale={months.every((m) => m > model.maxMonth) ? mkLabel(model.maxMonth) : ''} when={when} palette={viz.series} trendMonths={fy} source={source} by={by} version={data} />
           <Grid size={{ xs: 12, md: 4 }}>
             <KpiTile color="warning" icon={<LoyaltyOutlined />} label={`Customer retention · Apr–${mkLabel(refMonth)}`} value={d.crr.base ? `${pct(d.crr.retained, d.crr.base)}%` : '–'}
               sub={`${d.crr.retained} of ${d.crr.base} last-FY parties bought again · ${d.crr.lost.length} lost (${fmtMT(d.crr.lost.reduce((a, l) => a + l.lyQty, 0))} last FY)`} onClick={() => openList(0)} hint="Show or hide the lost parties" />
