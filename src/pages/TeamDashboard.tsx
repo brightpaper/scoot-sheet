@@ -316,11 +316,13 @@ export default function TeamDashboard() {
   const [by, setBy] = useState<EnquiryBy>('doer');
   // the lost / stopped lists start folded away
   const [showLists, setShowLists] = useState(false);
-  // a tile opens its list and brings it into view, just under the frozen header
+  // a tile opens its list and brings it into view, just under the frozen header; clicked again, it hides
   const listRef = useRef<HTMLDivElement>(null);
   const stickyRef = useRef<HTMLDivElement>(null);
   const chartsRef = useRef<HTMLDivElement>(null);
   const openList = (i: number) => {
+    // a second click on the same tile folds it away again
+    if (showLists && crrTab === i) { setShowLists(false); return; }
     setCrrTab(i); setShowLists(true);
     requestAnimationFrame(() => {
       const el = (i === 2 && chartsRef.current) || listRef.current;
@@ -476,17 +478,17 @@ export default function TeamDashboard() {
           <EnquirySection companyId={companyId} codes={codes} inMonths={inMonths} when={when} palette={viz.series} trendMonths={fy} source={source} by={by} version={data} />
           <Grid size={{ xs: 12, md: 4 }}>
             <KpiTile color="warning" icon={<LoyaltyOutlined />} label={`Customer retention · Apr–${mkLabel(refMonth)}`} value={d.crr.base ? `${pct(d.crr.retained, d.crr.base)}%` : '–'}
-              sub={`${d.crr.retained} of ${d.crr.base} last-FY parties bought again · ${d.crr.lost.length} lost (${fmtMT(d.crr.lost.reduce((a, l) => a + l.lyQty, 0))} last FY)`} onClick={() => openList(0)} hint="Show the lost parties" />
+              sub={`${d.crr.retained} of ${d.crr.base} last-FY parties bought again · ${d.crr.lost.length} lost (${fmtMT(d.crr.lost.reduce((a, l) => a + l.lyQty, 0))} last FY)`} onClick={() => openList(0)} hint="Show or hide the lost parties" />
           </Grid>
           <Grid size={{ xs: 12, md: 4 }}>
             <KpiTile color="error" icon={<PersonOffOutlined />} label="Stopped 3 months" value={String(d.stopped.length)}
-              sub={`last order 4 months back · ${d.stopped.filter((r) => r.callsThisMonth > 0).length} called this month`} onClick={() => openList(1)} hint="Show the parties" />
+              sub={`last order 4 months back · ${d.stopped.filter((r) => r.callsThisMonth > 0).length} called this month`} onClick={() => openList(1)} hint="Show or hide the parties" />
           </Grid>
           {dnd && (
             <Grid size={{ xs: 12, md: 4 }}>
               <KpiTile color="secondary" icon={<BlockOutlined />} label="Do Not Deal · still billed" value={String(dnd.cyParties)}
                 sub={`of ${dnd.total} Do Not Deal parties, this FY · ${fmtMT(dnd.cyQty)} · ${dnd.recent} billed in ${mkLabel(refMonth - 1)}–${mkLabel(refMonth)}`}
-                onClick={() => openList(2)} hint="Show the parties" />
+                onClick={() => openList(2)} hint="Show or hide the Do Not Deal charts and list" />
             </Grid>
           )}
           {/* the Do Not Deal charts show only with the Do Not Deal list open (tile or tab) */}
