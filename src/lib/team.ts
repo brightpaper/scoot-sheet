@@ -249,6 +249,8 @@ export interface EnquiryPerson extends EnquiryTotals {
   id: string; name: string; exec?: string;
   /** The other role's names on these enquiries, most first: "Narendra 20, Suresh 15". */
   others: string;
+  /** Sale data: what the parties of their YES enquiries were billed in the months picked (each party once). */
+  billedAmt: number;
 }
 export type EnquiryBy = 'doer' | 'salesPerson' | 'both';
 
@@ -266,11 +268,13 @@ const add = (t: EnquiryTotals, e: EnquiryLike) => {
  * the YES / NO Doer (Sales Co-ordinator), by the Sales Person Name (Marketing Executive) or by
  * the pair of both, and the YES KG by party (Company Master name, else as typed in the sheet).
  */
-export function enquiryStats(list: EnquiryLike[], inMonths: (mk: number) => boolean, by: EnquiryBy) {
+export function enquiryStats(list: EnquiryLike[], inMonths: (mk: number) => boolean, by: EnquiryBy, billed: (code: string) => number = () => 0) {
   const all = blankTotals();
   const people = new Map<string, EnquiryPerson>();
   const party = new Map<string, number>();
   const others = new Map<string, Map<string, number>>();
+  const yesCodes = new Map<string, Set<string>>(); // per person: party codes with a YES
+  const allYes = new Set<string>();
   for (const e of list) {
     const mk = enquiryMonth(e.date);
     if (mk === null || !inMonths(mk)) continue;
@@ -280,7 +284,7 @@ export function enquiryStats(list: EnquiryLike[], inMonths: (mk: number) => bool
     const name = by === 'salesPerson' ? sp : doer;
     const exec = by === 'both' ? sp : undefined;
     const key = (exec === undefined ? name : `${name}|${exec}`).toUpperCase();
-    const p = people.get(key) ?? { id: key, name, ...(exec === undefined ? {} : { exec }), others: '', ...blankTotals() };
+    const p = people.get(key) ?? { id: key, name, ...(exec === undefined ? {} : { exec }), others: '', billedAmt: 0, ...blankTotals() };
     add(p, e);
     people.set(key, p);
     const o = by === 'salesPerson' ? doer : sp;
@@ -288,15 +292,23 @@ export function enquiryStats(list: EnquiryLike[], inMonths: (mk: number) => bool
     oc.set(o, (oc.get(o) ?? 0) + 1);
     others.set(key, oc);
     if (e.status.trim().toUpperCase() === 'YES') {
+      if (e.code) {
+        allYes.add(e.code);
+        const c = yesCodes.get(key) ?? new Set<string>();
+        c.add(e.code);
+        yesCodes.set(key, c);
+      }
       const n = (e.partyName || e.party).trim() || '(no party)';
       party.set(n, (party.get(n) ?? 0) + qtyOf(e.qty));
     }
   }
   for (const [key, p] of people) {
     p.others = [...(others.get(key) ?? [])].sort((a, b) => b[1] - a[1]).map(([n, c]) => `${n} ${c}`).join(', ');
+    p.billedAmt = [...(yesCodes.get(key) ?? [])].reduce((a, c) => a + billed(c), 0);
   }
   return {
     ...all,
+    billedAmt: [...allYes].reduce((a, c) => a + billed(c), 0),
     people: [...people.values()].sort((a, b) => b.total - a.total),
     parties: [...party.entries()].filter(([, q]) => q > 0).sort((a, b) => b[1] - a[1]),
   };

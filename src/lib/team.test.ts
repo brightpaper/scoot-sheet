@@ -78,6 +78,18 @@ describe('enquiryStats', () => {
     expect(both.map((p) => p.name).sort()).toEqual(s.people.map((p) => p.name).sort());
     expect(enquiryStats(list, (m) => m === dec || m === dec - 1, 'salesPerson').people).toEqual([expect.objectContaining({ name: 'Suresh', total: 5, yesQty: 34999 })]);
   });
+  it('billed amount: sale data of the YES parties, each party once', () => {
+    const dec = 2026 * 12 + 11;
+    const list = [
+      { ...e('05/12/2026', 'YES', '100'), code: 'A' }, { ...e('09/12/2026', 'YES', '100'), code: 'A' },
+      { ...e('06/12/2026', 'YES', '100', 'DEV'), code: 'B' }, { ...e('07/12/2026', 'NO'), code: 'C' },
+    ];
+    const amt: Record<string, number> = { A: 1000, B: 500, C: 9999 };
+    const s = enquiryStats(list, (m) => m === dec, 'doer', (c) => amt[c] ?? 0);
+    expect(s.billedAmt).toBe(1500);
+    expect(s.people.find((p) => p.name === 'SALESCO01')?.billedAmt).toBe(1000);
+    expect(s.people.find((p) => p.name === 'DEV')?.billedAmt).toBe(500);
+  });
 });
 
 describe('enquiry trend and party conversion', () => {
