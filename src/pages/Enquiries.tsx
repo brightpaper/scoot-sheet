@@ -54,7 +54,8 @@ export default function Enquiries() {
   useEffect(() => {
     setRows(null);
     setErr(null);
-    fetchAllEnquiries(companyId).then(setRows).catch((e: Error) => setErr(e.message));
+    // this page is the Surat Indent to-do list; factory enquiries are only counted on the Team Dashboard
+    fetchAllEnquiries(companyId).then((r) => setRows(r.enquiries.filter((e) => e.source !== 'factory'))).catch((e: Error) => setErr(e.message));
   }, [companyId]);
 
   const counts = useMemo(() => {

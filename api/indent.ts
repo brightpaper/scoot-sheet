@@ -2,6 +2,7 @@ import { HttpError, requireUser } from './_lib/auth.js';
 import { companyById, INDENT } from './_lib/config.js';
 import { handler, qs } from './_lib/http.js';
 import { addEnquiry, answerStep3, enquiriesFor, partyKey, readEnquiries } from './_lib/indent.js';
+import { readFactoryEnquiries } from './_lib/factory.js';
 import { loadCompany } from './_lib/load.js';
 import { scopeFor } from './_lib/scope.js';
 
@@ -23,15 +24,25 @@ export default handler(async (req) => {
   const u = await requireUser(req.headers.authorization, c);
   const s = scopeFor(u, await loadCompany(c));
 
-  // GET ?all=1: every enquiry of the user's parties (owners also see ones no party matches)
+  // GET ?all=1: every enquiry of the user's parties (owners also see ones no party matches),
+  // Surat Indent and the Factory FMS. A factory sheet that cannot be read does not hide Surat Indent.
   if (req.method === 'GET' && qs(req.query.all)) {
     const byKey = new Map(s.parties.map((p) => [partyKey(p.name), p]));
-    const enquiries = (await readEnquiries()).reverse().flatMap((e) => {
+    const warnings: string[] = [];
+    const [indent, factory] = await Promise.all([
+      readEnquiries(),
+      readFactoryEnquiries().catch((e: Error) => {
+        console.error('Factory FMS could not be read:', e);
+        warnings.push(`Factory enquiries could not be read: ${e.message}`);
+        return [];
+      }),
+    ]);
+    const enquiries = [...indent, ...factory].reverse().flatMap((e) => {
       const p = byKey.get(partyKey(e.party));
       if (!p && !u.owner) return [];
       return [{ ...e, code: p?.code || '', partyName: p?.name || '' }];
     });
-    return { enquiries };
+    return { enquiries, warnings };
   }
 
   const code = str(b.code);

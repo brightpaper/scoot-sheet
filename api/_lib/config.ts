@@ -141,6 +141,15 @@ export function companyById(id: string | undefined): CompanyServerConfig | undef
  * which needs Editor access on this sheet. Lists below are copied from the sheet's own web forms
  * (apps-script/surat-indent/index.html and indentform.html) so the same words land in the sheet.
  */
+/** FACTORY ENQUIRY TO ORDER FMS: read only (Team Dashboard, Enquiries). Robot account needs Viewer. */
+export const FACTORY = {
+  spreadsheetId: process.env.FACTORY_SHEET_ID || '1EZrS5HzDXfp_560WACPhwaHe-QNmellVfC_PtAJ4rb4',
+  fmsTab: 'FMS', // header row 6: Timestamp | Enquiry No. | Type | Party Name | ... | Order Status | Remark | QTY | ... | Agreement No
+  fmsHeaderRow: 6,
+  doerTab: 'Doer Emails', // Step Name | Doer Email | Doer Name
+  yesNoStep: 'order received or not',
+};
+
 export const INDENT = {
   spreadsheetId: process.env.INDENT_SHEET_ID || '1C2biBh0XLkH3o0PnYUWwgXT7cMBO1433-cLa0RL587A',
   enquiryTab: 'Enquiry Sheet', // A Timestamp | B EQ no (ARRAYFORMULA, never written) | C..I form fields

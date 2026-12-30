@@ -130,7 +130,7 @@ const enqCols = (by: EnquiryBy): GridColDef<EnquiryPerson>[] => [
 ];
 
 /**
- * Surat Indent enquiries of this company's parties: how many got YES / NO, the YES quantity,
+ * Surat Indent and Factory enquiries of this company's parties: how many got YES / NO, the YES quantity,
  * per Doer (Sales Co-ordinator) or Sales Person (Marketing Executive), and YES KG per mill.
  */
 function EnquirySection({ companyId, codes, refMonth, cyFyStart, color }: { companyId: string; codes: Set<string>; refMonth: number; cyFyStart: number; color: string }) {
@@ -138,15 +138,21 @@ function EnquirySection({ companyId, codes, refMonth, cyFyStart, color }: { comp
   const [err, setErr] = useState('');
   const [period, setPeriod] = useState<'month' | 'fy'>('month');
   const [by, setBy] = useState<EnquiryBy>('doer');
+  const [source, setSource] = useState<'all' | 'indent' | 'factory'>('all');
+  const [warnings, setWarnings] = useState<string[]>([]);
   useEffect(() => {
     let live = true;
     setList(null);
     setErr('');
-    fetchAllEnquiries(companyId).then((x) => live && setList(x), (e: Error) => live && setErr(e.message));
+    setWarnings([]);
+    fetchAllEnquiries(companyId).then((x) => { if (live) { setList(x.enquiries); setWarnings(x.warnings); } }, (e: Error) => live && setErr(e.message));
     return () => { live = false; };
   }, [companyId]);
 
-  const s = useMemo(() => (list ? enquiryStats(list.filter((e) => codes.has(e.code)), period === 'fy' ? cyFyStart : refMonth, refMonth, by) : null), [list, codes, period, by, refMonth, cyFyStart]);
+  const s = useMemo(() => (list
+    ? enquiryStats(list.filter((e) => codes.has(e.code) && (source === 'all' || (e.source ?? 'indent') === source)), period === 'fy' ? cyFyStart : refMonth, refMonth, by)
+    : null), [list, codes, source, period, by, refMonth, cyFyStart]);
+  const sourceName = source === 'indent' ? 'Surat Indent' : source === 'factory' ? 'Factory' : 'Surat Indent + Factory';
   const when = period === 'fy' ? `Apr–${mkLabel(refMonth)}` : mkLabel(refMonth);
   const decided = s ? s.yes + s.no : 0;
 
@@ -155,10 +161,15 @@ function EnquirySection({ companyId, codes, refMonth, cyFyStart, color }: { comp
       <Grid size={12}>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between', mt: 1 }}>
           <Box>
-            <Typography variant="h6">Enquiries · Surat Indent</Typography>
+            <Typography variant="h6">Enquiries · {sourceName}</Typography>
             <Typography variant="caption" color="text.secondary">Order Status YES / NO of the enquiries filed in {when}</Typography>
           </Box>
           <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+            <ToggleButtonGroup size="small" exclusive value={source} onChange={(_, v) => v && setSource(v)}>
+              <ToggleButton value="all">All</ToggleButton>
+              <ToggleButton value="indent">Surat Indent</ToggleButton>
+              <ToggleButton value="factory">Factory</ToggleButton>
+            </ToggleButtonGroup>
             <ToggleButtonGroup size="small" exclusive value={period} onChange={(_, v) => v && setPeriod(v)}>
               <ToggleButton value="month">{mkLabel(refMonth)}</ToggleButton>
               <ToggleButton value="fy">This FY</ToggleButton>
@@ -171,8 +182,9 @@ function EnquirySection({ companyId, codes, refMonth, cyFyStart, color }: { comp
           </Stack>
         </Stack>
       </Grid>
-      {err ? <Grid size={12}><Alert severity="error">Surat Indent could not be read: {err}</Alert></Grid>
-        : !s ? <Grid size={12}><Typography variant="body2" color="text.secondary">Reading Surat Indent…</Typography></Grid> : (
+      {warnings.map((w) => <Grid key={w} size={12}><Alert severity="warning">{w}</Alert></Grid>)}
+      {err ? <Grid size={12}><Alert severity="error">Enquiries could not be read: {err}</Alert></Grid>
+        : !s ? <Grid size={12}><Typography variant="body2" color="text.secondary">Reading enquiries…</Typography></Grid> : (
         <>
           <Grid size={{ xs: 6, md: 3 }}>
             <KpiTile color="primary" icon={<AssignmentOutlined />} label={`Enquiries · ${when}`} value={String(s.total)} sub={`${decided} answered · ${s.pending} pending`} />
@@ -197,7 +209,7 @@ function EnquirySection({ companyId, codes, refMonth, cyFyStart, color }: { comp
             </Card>
           </Grid>
           <Grid size={{ xs: 12, md: 5 }}>
-            <ChartCard title="YES quantity by supplier (MT)" subtitle={when} height={Math.max(200, s.suppliers.slice(0, 10).length * 34 + 40)}>
+            <ChartCard title="YES quantity by supplier / factory (MT)" subtitle={when} height={Math.max(200, s.suppliers.slice(0, 10).length * 34 + 40)}>
               {s.suppliers.length ? (
                 <BarChart
                   layout="horizontal"

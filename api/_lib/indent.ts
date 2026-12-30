@@ -30,6 +30,7 @@ export interface Enquiry {
   qty: string;
   po: string;
   doer: string; // "Doer Name" of the Enquiry Sheet (Sales Co-ordinator); the FMS Doer columns hold the Sales Person
+  source: 'indent' | 'factory'; // Surat Indent, or FACTORY ENQUIRY TO ORDER FMS (api/_lib/factory.ts)
 }
 
 /** Party names are typed by hand in the indent form: compare without spaces, dots, "(SJAE)" etc. */
@@ -99,7 +100,7 @@ export async function readEnquiries(): Promise<Enquiry[]> {
       eq, date: at(r, c.date), firm: at(r, c.firm), party: at(r, c.party), required: at(r, c.required),
       salesPerson: at(r, c.salesPerson), mode: at(r, c.mode), location: at(r, c.location),
       status: at(r, c.status).toUpperCase(), remark: at(r, c.remark), supplier: at(r, c.supplier),
-      qty: at(r, c.qty), po: at(r, c.po), doer: doers.get(eq.toUpperCase()) ?? '',
+      qty: at(r, c.qty), po: at(r, c.po), doer: doers.get(eq.toUpperCase()) ?? '', source: 'indent',
     });
   }
   return out;
