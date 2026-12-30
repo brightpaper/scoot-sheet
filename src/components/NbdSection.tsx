@@ -2,11 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
-import CardContent from '@mui/material/CardContent';
 import Chip from '@mui/material/Chip';
 import Grid from '@mui/material/Grid';
-import Tab from '@mui/material/Tab';
-import Tabs from '@mui/material/Tabs';
 import Typography from '@mui/material/Typography';
 import { BarChart } from '@mui/x-charts/BarChart';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
@@ -17,28 +14,30 @@ import HourglassBottomOutlined from '@mui/icons-material/HourglassBottomOutlined
 import FiberNewOutlined from '@mui/icons-material/FiberNewOutlined';
 import BadgeOutlined from '@mui/icons-material/BadgeOutlined';
 import KpiTile from './KpiTile';
+import FoldCard, { readOnlyGridSx } from './FoldCard';
+import { MonthTrendChart, TopQtyChart } from './TrendCharts';
 import { ChartCard } from '../pages/Dashboard';
 import { fetchLeads, type Lead } from '../lib/api';
 import { fmtDate, fmtKg, fmtMT, mkLabel } from '../lib/format';
 import { nbdStats, sheetDate, type LeadRow, type NbdPerson } from '../lib/nbd';
-import type { NewParty } from '../lib/team';
+import { enquiryTrend, type NewParty } from '../lib/team';
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const dash = (n: number) => (n ? String(n) : '–');
 const short = (s: string, n = 22) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
 const personCols: GridColDef<NbdPerson>[] = [
-  { field: 'name', headerName: 'Sales Person', flex: 1, minWidth: 130 },
-  { field: 'leads', headerName: 'New clients', type: 'number', width: 105 },
-  { field: 'yes', headerName: 'YES', type: 'number', width: 70 },
-  { field: 'no', headerName: 'NO', type: 'number', width: 70 },
-  { field: 'open', headerName: 'Open', type: 'number', width: 75, valueFormatter: (v: number) => dash(v) },
+  { field: 'name', headerName: 'Sales Person', flex: 1, minWidth: 100 },
+  { field: 'leads', headerName: 'Leads', type: 'number', width: 70 },
+  { field: 'yes', headerName: 'YES', type: 'number', width: 60 },
+  { field: 'no', headerName: 'NO', type: 'number', width: 60 },
+  { field: 'open', headerName: 'Open', type: 'number', width: 65, valueFormatter: (v: number) => dash(v) },
   {
-    field: 'conv', headerName: 'Conversion', type: 'number', width: 110, description: 'YES out of the leads that got a YES or NO',
+    field: 'conv', headerName: 'YES %', type: 'number', width: 75, description: 'YES out of the leads that got a YES or NO',
     valueGetter: (_v, r) => (r.yes + r.no ? pct(r.yes, r.yes + r.no) : null), valueFormatter: (v: number | null) => (v === null ? '–' : `${v}%`),
   },
-  { field: 'overdue', headerName: 'Next step overdue', type: 'number', width: 145, valueFormatter: (v: number) => dash(v) },
-  { field: 'yesQty', headerName: 'YES qty', type: 'number', width: 115, valueFormatter: (v: number) => (v ? fmtMT(v) : '–') },
+  { field: 'overdue', headerName: 'Overdue', type: 'number', width: 85, description: 'Open leads whose next step is past its Planned date', valueFormatter: (v: number) => dash(v) },
+  { field: 'yesQty', headerName: 'YES qty', type: 'number', width: 100, valueFormatter: (v: number) => (v ? fmtMT(v) : '–') },
 ];
 
 // enquiry date as a real date, so the column sorts by date (not as dd/MM text)
@@ -46,12 +45,7 @@ const dateCol: GridColDef<LeadRow> = {
   field: 'date', headerName: 'Enquiry', width: 105, type: 'date',
   valueGetter: (v: string) => sheetDate(v), valueFormatter: (v: Date | null) => (v ? fmtDate(v) : '–'),
 };
-/** Read-only tables: no row hover / cell focus, so nothing looks clickable. */
-const gridSx = {
-  border: 0,
-  '& .MuiDataGrid-row:hover': { bgcolor: 'transparent' },
-  '& .MuiDataGrid-cell:focus, & .MuiDataGrid-cell:focus-within': { outline: 'none' },
-};
+const gridSx = readOnlyGridSx;
 // names are typed by hand in the sheet (some in lower case): show them in capitals like the rest of the app
 const caps = (v: string) => (v ? v.toUpperCase() : '–');
 const ORDER_TEXT: Record<string, string> = { YES: 'YES', NO: 'NO' };
@@ -116,8 +110,8 @@ const billedCols: GridColDef<NewParty>[] = [
  * in the months picked - how many came, how far they got in the five steps, who converted them,
  * what is late, why they were lost - plus the parties billed for the first time (sale data).
  */
-export default function NbdSection({ companyId, inMonths, when, color, billed }: {
-  companyId: string; inMonths: (mk: number) => boolean; when: string; color: string; billed: NewParty[];
+export default function NbdSection({ companyId, inMonths, when, color, palette, billed, trendMonths }: {
+  companyId: string; inMonths: (mk: number) => boolean; when: string; color: string; palette: string[]; billed: NewParty[]; trendMonths: number[];
 }) {
   const [leads, setLeads] = useState<Lead[] | null>(null);
   const [err, setErr] = useState('');
@@ -130,7 +124,21 @@ export default function NbdSection({ companyId, inMonths, when, color, billed }:
     return () => { live = false; };
   }, [companyId]);
 
+  const [showLists, setShowLists] = useState(false);
+  const openList = (i: number) => { setTab(i); setShowLists(true); };
   const s = useMemo(() => (leads ? nbdStats(leads, inMonths, new Date()) : null), [leads, inMonths]);
+  const trend = useMemo(() => enquiryTrend((leads ?? []).map((l) => ({ ...l, party: l.company })), trendMonths), [leads, trendMonths]);
+  // YES KG per client in the months picked (names typed by hand: grouped in capitals)
+  const yesByClient = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of s?.rows ?? []) {
+      if (r.status !== 'YES') continue;
+      const q = Number(String(r.qty).replace(/,/g, ''));
+      const n = (r.partyName || r.company).trim().toUpperCase() || '(no name)';
+      m.set(n, (m.get(n) ?? 0) + (Number.isFinite(q) && q > 0 ? q : 0));
+    }
+    return [...m.entries()].filter(([, q]) => q > 0).sort((a, b) => b[1] - a[1]);
+  }, [s]);
 
   if (err) return <Grid size={12}><Alert severity="error">New client leads could not be read: {err}</Alert></Grid>;
   if (!s) return <Grid size={12}><Typography variant="body2" color="text.secondary">Reading new client leads…</Typography></Grid>;
@@ -150,15 +158,30 @@ export default function NbdSection({ companyId, inMonths, when, color, billed }:
         <KpiTile color="secondary" icon={<ScaleOutlined />} label="YES quantity" value={fmtMT(s.yesQty)} sub={`${fmtKg(s.yesQty)} on ${s.yes} orders`} />
       </Grid>
       <Grid size={{ xs: 6, md: 4, xl: 2 }}>
-        <KpiTile color="error" icon={<HourglassBottomOutlined />} label="Next step overdue" value={String(s.overdue)} sub={`of ${s.open} open leads`} onClick={() => setTab(0)} hint="Show the follow ups" />
+        <KpiTile color="error" icon={<HourglassBottomOutlined />} label="Next step overdue" value={String(s.overdue)} sub={`of ${s.open} open leads`} onClick={() => openList(0)} hint="Show the follow ups" />
       </Grid>
       <Grid size={{ xs: 6, md: 4, xl: 2 }}>
-        <KpiTile color="info" icon={<FiberNewOutlined />} label="First bill · sale data" value={String(billed.length)} sub={`first ever bill in ${when}`} onClick={() => setTab(3)} hint="Show the parties" />
+        <KpiTile color="info" icon={<FiberNewOutlined />} label="First bill · sale data" value={String(billed.length)} sub={`first ever bill in ${when}`} onClick={() => openList(3)} hint="Show the parties" />
       </Grid>
       <Grid size={{ xs: 6, md: 4, xl: 2 }}>
-        <KpiTile color="warning" icon={<BadgeOutlined />} label="YES · not in Company Master" value={String(s.notInMaster)} sub="party code still to be made" onClick={() => setTab(1)} hint="Show all leads" />
+        <KpiTile color="warning" icon={<BadgeOutlined />} label="YES · not in Company Master" value={String(s.notInMaster)} sub="party code still to be made" onClick={() => openList(1)} hint="Show all leads" />
       </Grid>
 
+      <Grid size={12}>
+        <MonthTrendChart title="New client leads by month" what="leads" trend={trend} pendingLabel="Open" />
+      </Grid>
+      <Grid size={{ xs: 12, md: 7 }}>
+        <Card sx={{ height: '100%' }}>
+          <Box sx={{ height: Math.max(200, s.people.length * 36 + 110) }}>
+            <DataGrid rows={s.people} columns={personCols} density="compact" disableRowSelectionOnClick hideFooter showToolbar sx={gridSx}
+              slotProps={{ toolbar: { csvOptions: { fileName: `nbd-by-person-${when}`, utf8WithBom: true } } }}
+              localeText={{ noRowsLabel: `No new client lead in ${when}.` }} />
+          </Box>
+        </Card>
+      </Grid>
+      <Grid size={{ xs: 12, md: 5 }}>
+        <TopQtyChart title="YES quantity by client (MT)" when={when} items={yesByClient} palette={palette} empty={`No YES order in ${when}.`} />
+      </Grid>
       <Grid size={{ xs: 12, md: 6 }}>
         <ChartCard title="Lead funnel" subtitle={`${when} · how far the new clients got`} height={s.funnel.length * 36 + 40}>
           <BarChart
@@ -169,7 +192,7 @@ export default function NbdSection({ companyId, inMonths, when, color, billed }:
               data: s.funnel.map(([, n]) => n), label: 'Leads', color, valueFormatter: (v) => `${v} leads`,
               barLabel: (item) => `${item.value} · ${pct(item.value ?? 0, funnelMax)}%`, barLabelPlacement: 'outside',
             }]}
-            hideLegend borderRadius={4} grid={{ vertical: true }} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}
+            hideLegend borderRadius={4} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}
             sx={{ '& text[class*="MuiBarLabel"]': { fontSize: 11, fill: (t) => t.palette.text.secondary } }}
           />
         </ChartCard>
@@ -185,34 +208,21 @@ export default function NbdSection({ companyId, inMonths, when, color, billed }:
                 data: srcTop.map(([, v]) => v.leads), label: 'Leads', color, valueFormatter: (v) => `${v} leads`,
                 barLabel: (item) => `${item.value} · ${srcTop[item.dataIndex]?.[1].yes ?? 0} YES`, barLabelPlacement: 'outside',
               }]}
-              hideLegend borderRadius={4} grid={{ vertical: true }} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}
+              hideLegend borderRadius={4} margin={{ left: 0, right: 16, top: 8, bottom: 0 }}
               sx={{ '& text[class*="MuiBarLabel"]': { fontSize: 11, fill: (t) => t.palette.text.secondary } }}
             />
           ) : <Typography variant="body2" color="text.secondary">No lead in {when}.</Typography>}
         </ChartCard>
       </Grid>
 
-      <Grid size={12}>
-        <Card>
-          <Box sx={{ height: Math.max(200, s.people.length * 36 + 110) }}>
-            <DataGrid rows={s.people} columns={personCols} density="compact" disableRowSelectionOnClick hideFooter showToolbar sx={gridSx}
-              slotProps={{ toolbar: { csvOptions: { fileName: `nbd-by-person-${when}`, utf8WithBom: true } } }}
-              localeText={{ noRowsLabel: `No new client lead in ${when}.` }} />
-          </Box>
-        </Card>
-      </Grid>
 
       <Grid size={12}>
-        <Card>
-          <CardContent sx={{ pb: 0 }}>
-            <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" allowScrollButtonsMobile>
-              <Tab label={<Box component="span">Follow ups due <Chip size="small" label={s.followUps.length} sx={{ ml: 0.5 }} /></Box>} />
-              <Tab label={<Box component="span">All leads <Chip size="small" label={s.rows.length} sx={{ ml: 0.5 }} /></Box>} />
-              <Tab label={<Box component="span">Lost · why NO <Chip size="small" label={s.lost.length} sx={{ ml: 0.5 }} /></Box>} />
-              <Tab label={<Box component="span">First bill · sale data <Chip size="small" label={billed.length} sx={{ ml: 0.5 }} /></Box>} />
-            </Tabs>
-          </CardContent>
-          <Box sx={{ height: 460 }}>
+        <FoldCard open={showLists} onOpen={setShowLists} tab={tab} onTab={setTab} tabs={[
+          <Box component="span">Follow ups due <Chip size="small" label={s.followUps.length} sx={{ ml: 0.5 }} /></Box>,
+          <Box component="span">All leads <Chip size="small" label={s.rows.length} sx={{ ml: 0.5 }} /></Box>,
+          <Box component="span">Lost · why NO <Chip size="small" label={s.lost.length} sx={{ ml: 0.5 }} /></Box>,
+          <Box component="span">First bill · sale data <Chip size="small" label={billed.length} sx={{ ml: 0.5 }} /></Box>,
+        ]}>
             {tab === 0 && (
               <DataGrid rows={s.followUps} columns={followCols} density="compact" disableRowSelectionOnClick showToolbar sx={gridSx}
                 slotProps={{ toolbar: { csvOptions: { fileName: `nbd-follow-ups-${when}`, utf8WithBom: true } } }}
@@ -235,8 +245,7 @@ export default function NbdSection({ companyId, inMonths, when, color, billed }:
                 slotProps={{ toolbar: { csvOptions: { fileName: `nbd-first-bill-${when}`, utf8WithBom: true } } }}
                 localeText={{ noRowsLabel: `No party billed for the first time in ${when}.` }} />
             )}
-          </Box>
-        </Card>
+        </FoldCard>
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
           New client enquiries: SURAT New Client Enquiry To Order FMS, by enquiry date. Steps: Introduction mail, Client visit, Sample courier,
           Price list, Order follow up (YES / NO). A step is done when its Actual is filled; "Next step overdue" = its Planned date has passed.
