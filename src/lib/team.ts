@@ -169,7 +169,8 @@ const qtyOf = (s: string) => {
 };
 
 export interface EnquiryTotals { total: number; yes: number; no: number; pending: number; yesQty: number }
-export interface EnquiryPerson extends EnquiryTotals { id: string; name: string }
+export interface EnquiryPerson extends EnquiryTotals { id: string; name: string; exec?: string }
+export type EnquiryBy = 'doer' | 'salesPerson' | 'both';
 
 const blankTotals = (): EnquiryTotals => ({ total: 0, yes: 0, no: 0, pending: 0, yesQty: 0 });
 const add = (t: EnquiryTotals, e: EnquiryLike) => {
@@ -182,10 +183,10 @@ const add = (t: EnquiryTotals, e: EnquiryLike) => {
 
 /**
  * Enquiries filed in the months [from, to]: YES / NO / pending, KG of the YES ones, split by
- * the YES / NO Doer (Sales Co-ordinator) or by the Sales Person Name (Marketing Executive),
- * and the YES KG by supplier (mill).
+ * the YES / NO Doer (Sales Co-ordinator), by the Sales Person Name (Marketing Executive) or by
+ * the pair of both, and the YES KG by supplier (mill).
  */
-export function enquiryStats(list: EnquiryLike[], from: number, to: number, by: 'doer' | 'salesPerson') {
+export function enquiryStats(list: EnquiryLike[], from: number, to: number, by: EnquiryBy) {
   const all = blankTotals();
   const people = new Map<string, EnquiryPerson>();
   const supplier = new Map<string, number>();
@@ -193,9 +194,12 @@ export function enquiryStats(list: EnquiryLike[], from: number, to: number, by: 
     const mk = enquiryMonth(e.date);
     if (mk === null || mk < from || mk > to) continue;
     add(all, e);
-    const name = ((by === 'doer' ? e.doer : e.salesPerson) || '').trim() || (by === 'doer' ? 'No doer' : 'No sales person');
-    const key = name.toUpperCase();
-    const p = people.get(key) ?? { id: key, name, ...blankTotals() };
+    const doer = (e.doer || '').trim() || 'No doer';
+    const sp = (e.salesPerson || '').trim() || 'No sales person';
+    const name = by === 'salesPerson' ? sp : doer;
+    const exec = by === 'both' ? sp : undefined;
+    const key = (exec === undefined ? name : `${name}|${exec}`).toUpperCase();
+    const p = people.get(key) ?? { id: key, name, ...(exec === undefined ? {} : { exec }), ...blankTotals() };
     add(p, e);
     people.set(key, p);
     if (e.status.trim().toUpperCase() === 'YES') {

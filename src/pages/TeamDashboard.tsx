@@ -34,7 +34,7 @@ import { useData } from '../data/DataContext';
 import type { ScootRow } from '../lib/analytics';
 import { fmtDate, fmtKg, fmtMT, mkLabel, mkMonth, mkYear } from '../lib/format';
 import { fetchAllEnquiries, type IndentRow } from '../lib/api';
-import { enquiryStats, newParties, retention, teamStats, type EnquiryPerson, type LostParty, type NewParty, type PersonStat } from '../lib/team';
+import { enquiryStats, newParties, retention, teamStats, type EnquiryBy, type EnquiryPerson, type LostParty, type NewParty, type PersonStat } from '../lib/team';
 import { VIZ } from '../theme';
 import { ChartCard } from './Dashboard';
 
@@ -106,8 +106,9 @@ const crrCols: GridColDef<ScootRow>[] = [
   },
 ];
 
-const enqCols: GridColDef<EnquiryPerson>[] = [
-  { field: 'name', headerName: 'Name', width: 140 },
+const enqCols = (by: EnquiryBy): GridColDef<EnquiryPerson>[] => [
+  { field: 'name', headerName: by === 'salesPerson' ? 'Marketing Executive' : 'Sales Co-ordinator', width: 150 },
+  ...(by === 'both' ? [{ field: 'exec', headerName: 'Marketing Executive', width: 150 } as GridColDef<EnquiryPerson>] : []),
   { field: 'total', headerName: 'Enquiries', type: 'number', width: 95 },
   { field: 'yes', headerName: 'YES', type: 'number', width: 70 },
   { field: 'no', headerName: 'NO', type: 'number', width: 70 },
@@ -127,7 +128,7 @@ function EnquirySection({ companyId, codes, refMonth, cyFyStart, color }: { comp
   const [list, setList] = useState<IndentRow[] | null>(null);
   const [err, setErr] = useState('');
   const [period, setPeriod] = useState<'month' | 'fy'>('month');
-  const [by, setBy] = useState<'doer' | 'salesPerson'>('doer');
+  const [by, setBy] = useState<EnquiryBy>('doer');
   useEffect(() => {
     let live = true;
     setList(null);
@@ -156,6 +157,7 @@ function EnquirySection({ companyId, codes, refMonth, cyFyStart, color }: { comp
             <ToggleButtonGroup size="small" exclusive value={by} onChange={(_, v) => v && setBy(v)}>
               <ToggleButton value="doer">By Doer</ToggleButton>
               <ToggleButton value="salesPerson">By Sales Person</ToggleButton>
+              <ToggleButton value="both">Both</ToggleButton>
             </ToggleButtonGroup>
           </Stack>
         </Stack>
@@ -178,7 +180,7 @@ function EnquirySection({ companyId, codes, refMonth, cyFyStart, color }: { comp
           <Grid size={{ xs: 12, md: 7 }}>
             <Card sx={{ height: '100%' }}>
               <Box sx={{ height: Math.max(260, s.people.length * 36 + 110) }}>
-                <DataGrid rows={s.people} columns={enqCols} density="compact" disableRowSelectionOnClick hideFooter showToolbar sx={{ border: 0 }}
+                <DataGrid rows={s.people} columns={enqCols(by)} density="compact" disableRowSelectionOnClick hideFooter showToolbar sx={{ border: 0 }}
                   slotProps={{ toolbar: { csvOptions: { fileName: `enquiries-${by}-${when}`, utf8WithBom: true } } }}
                   localeText={{ noRowsLabel: `No enquiry filed in ${when}.` }} />
               </Box>

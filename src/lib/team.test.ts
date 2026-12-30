@@ -72,6 +72,9 @@ describe('enquiryStats', () => {
     expect(s).toMatchObject({ total: 4, yes: 2, no: 1, pending: 1, yesQty: 25000 });
     expect(s.people.find((p) => p.name === 'SALESCO01')).toMatchObject({ total: 3, yes: 1, no: 1, pending: 1, yesQty: 20000 });
     expect(s.suppliers).toEqual([['MILL A', 20000], ['MILL B', 5000]]);
+    const both = enquiryStats(list, dec, dec, 'both').people;
+    expect(both.every((p) => p.exec === 'Suresh')).toBe(true);
+    expect(both.map((p) => p.name).sort()).toEqual(s.people.map((p) => p.name).sort());
     expect(enquiryStats(list, dec - 1, dec, 'salesPerson').people).toEqual([expect.objectContaining({ name: 'Suresh', total: 5, yesQty: 34999 })]);
   });
 });
