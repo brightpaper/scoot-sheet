@@ -206,14 +206,35 @@ export const fetchIndent = (company: string, code: string) =>
 
 export interface EnquiryPayload { firm: string; required: string; salesPerson: string; mode: string; location: string; doer: string }
 export const postEnquiry = (company: string, code: string, e: EnquiryPayload) =>
-  call<{ eq: string; msg: string }>('/api/indent', { method: 'POST', body: JSON.stringify({ action: 'enquiry', company, code, ...e }) });
+  call<{ eq: string; msg: string }>('/api/indent', { method: 'POST', body: JSON.stringify({ action: 'enquiry', company, code, ...e }) })
+    .then((r) => { clearSheetCache(); return r; });
 
 export const postIndentStatus = (company: string, code: string, a: { eq: string; status: 'YES' | 'NO'; supplier: string; qty: string; remark: string }) =>
-  call<{ msg: string }>('/api/indent', { method: 'POST', body: JSON.stringify({ action: 'status', company, code, ...a }) });
+  call<{ msg: string }>('/api/indent', { method: 'POST', body: JSON.stringify({ action: 'status', company, code, ...a }) })
+    .then((r) => { clearSheetCache(); return r; });
 export type IndentRow = IndentEnquiry & { code: string; partyName: string };
+/*
+ * Enquiry / lead lists are kept in the page for 2 minutes, so switching views or pages does not
+ * read the sheets again. Writing an enquiry or a YES / NO, or the refresh button, clears them and
+ * the next read also skips the server's own 1-minute cache.
+ */
+const SHEET_TTL = 120_000;
+const sheetCache = new Map<string, { at: number; p: Promise<unknown> }>();
+let skipServerCache = false;
+function cachedCall<T>(key: string, url: string): Promise<T> {
+  const hit = sheetCache.get(key);
+  if (hit && Date.now() - hit.at < SHEET_TTL) return hit.p as Promise<T>;
+  const p = call<T>(skipServerCache ? `${url}&fresh=1` : url);
+  skipServerCache = false;
+  sheetCache.set(key, { at: Date.now(), p });
+  p.catch(() => { if (sheetCache.get(key)?.p === p) sheetCache.delete(key); });
+  return p;
+}
+export function clearSheetCache() { sheetCache.clear(); skipServerCache = true; }
+
 /** Every enquiry of the user's parties: Surat Indent and Factory; warnings = a sheet that could not be read. */
 export const fetchAllEnquiries = (company: string) =>
-  call<{ enquiries: IndentRow[]; warnings?: string[] }>(`/api/indent?company=${encodeURIComponent(company)}&all=1`)
+  cachedCall<{ enquiries: IndentRow[]; warnings?: string[] }>(`enq:${company}`, `/api/indent?company=${encodeURIComponent(company)}&all=1`)
     .then((r) => ({ enquiries: r.enquiries, warnings: r.warnings ?? [] }));
 
 /** New-client lead of the NBD FMS (read only). code = Company Master party of the same name, when added. */
@@ -224,7 +245,7 @@ export interface Lead {
   supplier: string; qty: string; po: string; code: string; partyName: string;
 }
 export const fetchLeads = (company: string) =>
-  call<{ leads: Lead[] }>(`/api/nbd?company=${encodeURIComponent(company)}`).then((r) => r.leads);
+  cachedCall<{ leads: Lead[] }>(`nbd:${company}`, `/api/nbd?company=${encodeURIComponent(company)}`).then((r) => r.leads);
 
 /** Party Status written to the sheet (Do Not Deal tab, else Company Master). Owners only. */
 export type PartyStatusWord = 'Active' | 'Non Active' | 'Dormant' | 'Do Not Deal';

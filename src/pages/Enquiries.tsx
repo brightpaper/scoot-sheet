@@ -42,7 +42,7 @@ const columns: GridColDef<IndentRow>[] = [
 
 /** Every Surat Indent enquiry of the user's parties: what was filled, and whether the order came. */
 export default function Enquiries() {
-  const { companyId } = useData();
+  const { companyId, data } = useData();
   const t = useTheme();
   const phone = !useMediaQuery(t.breakpoints.up('md'));
   const navigate = useNavigate();
@@ -56,7 +56,7 @@ export default function Enquiries() {
     setErr(null);
     // this page is the Surat Indent to-do list; factory enquiries are only counted on the Team Dashboard
     fetchAllEnquiries(companyId).then((r) => setRows(r.enquiries.filter((e) => e.source !== 'factory'))).catch((e: Error) => setErr(e.message));
-  }, [companyId]);
+  }, [companyId, data]); // data changes on reload: read again
 
   const counts = useMemo(() => {
     const c = { pending: 0, YES: 0, NO: 0, all: rows?.length ?? 0 };

@@ -29,9 +29,10 @@ export default handler(async (req) => {
   if (req.method === 'GET' && qs(req.query.all)) {
     const byKey = new Map(s.parties.map((p) => [partyKey(p.name), p]));
     const warnings: string[] = [];
+    const fresh = qs(req.query.fresh) === '1';
     const [indent, factory] = await Promise.all([
-      readEnquiries(),
-      readFactoryEnquiries().catch((e: Error) => {
+      readEnquiries(fresh),
+      readFactoryEnquiries(fresh).catch((e: Error) => {
         console.error('Factory FMS could not be read:', e);
         warnings.push(`Factory enquiries could not be read: ${e.message}`);
         return [];

@@ -2,6 +2,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { FACTORY } from './config.js';
 import { batchGet, rangeOf } from './google.js';
+import { cached } from './sheetCache.js';
 import type { Enquiry } from './indent.js';
 
 /**
@@ -60,7 +61,11 @@ export function factoryEnquiries(rows: unknown[][], doer: string): Enquiry[] {
   return out;
 }
 
-export async function readFactoryEnquiries(): Promise<Enquiry[]> {
+export function readFactoryEnquiries(fresh = false): Promise<Enquiry[]> {
+  return cached('factory', readNow, fresh || !!devDir());
+}
+
+async function readNow(): Promise<Enquiry[]> {
   if (devDir()) return factoryEnquiries(await readJson('factory-fms.json'), stepDoer(await readJson('factory-doers.json')));
   const [fms, doers] = await batchGet(FACTORY.spreadsheetId, [
     rangeOf(FACTORY.fmsTab, `A${FACTORY.fmsHeaderRow}:AH`), rangeOf(FACTORY.doerTab, 'A1:C'),

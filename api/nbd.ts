@@ -11,7 +11,7 @@ const person = (s: string) => { const n = personName(s); return ALIAS[n] ?? n; }
 
 /**
  * New-client leads (SURAT New Client Enquiry To Order FMS) of one company, read only.
- *   GET /api/nbd?company=bp -> { leads }
+ *   GET /api/nbd?company=bp[&fresh=1] -> { leads }
  * Firm Name blank counts as Bright Paper (the early rows had no firm). Owners see every lead,
  * others the leads of the Sales Persons in their scope. `code` = the Company Master party with
  * the same name, when the client has been added there.
@@ -24,7 +24,7 @@ export default handler(async (req) => {
   const data = await loadCompany(c);
   const byKey = new Map(data.parties.map((p) => [partyKey(p.name), p]));
   const firm = partyKey(INDENT.firmOf[c.id] || '');
-  const leads = (await readLeads()).flatMap((l) => {
+  const leads = (await readLeads(qs(req.query.fresh) === '1')).flatMap((l) => {
     const f = partyKey(l.firm);
     if (f ? f !== firm : c.id !== 'bp') return [];
     if (!u.owner && !u.scope.includes(person(l.salesPerson))) return [];

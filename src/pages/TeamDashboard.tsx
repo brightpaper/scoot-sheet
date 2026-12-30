@@ -36,7 +36,7 @@ import { useData } from '../data/DataContext';
 import type { ScootRow } from '../lib/analytics';
 import { fmtDate, fmtKg, fmtMT, mkLabel, mkMonth, mkYear } from '../lib/format';
 import { sheetDate } from '../lib/nbd';
-import { fetchAllEnquiries, type IndentRow } from '../lib/api';
+import { fetchAllEnquiries, fetchLeads, type IndentRow } from '../lib/api';
 import { enquiryMonth, enquiryStats, enquiryTrend, newParties, partyConversion, type PartyConversion, retention, teamStats, type EnquiryBy, type EnquiryPerson, type LostParty, type PersonStat } from '../lib/team';
 import { VIZ } from '../theme';
 import { ChartCard } from './Dashboard';
@@ -174,8 +174,9 @@ const partyConvCols: GridColDef<PartyConversion>[] = [
  * Surat Indent and Factory enquiries of this company's parties: how many got YES / NO, the YES quantity,
  * per Doer (Sales Co-ordinator) or Sales Person (Marketing Executive), and YES KG per mill.
  */
-function EnquirySection({ companyId, codes, inMonths, when, palette, trendMonths, source, by }: {
+function EnquirySection({ companyId, codes, inMonths, when, palette, trendMonths, source, by, version }: {
   companyId: string; codes: Set<string>; inMonths: (mk: number) => boolean; when: string; palette: string[]; trendMonths: number[]; source: Source; by: EnquiryBy;
+  version: unknown; // changes when the page data is reloaded: read again (the refresh button clears the cache)
 }) {
   const [list, setList] = useState<IndentRow[] | null>(null);
   const [err, setErr] = useState('');
@@ -187,7 +188,7 @@ function EnquirySection({ companyId, codes, inMonths, when, palette, trendMonths
     setWarnings([]);
     fetchAllEnquiries(companyId).then((x) => { if (live) { setList(x.enquiries); setWarnings(x.warnings); } }, (e: Error) => live && setErr(e.message));
     return () => { live = false; };
-  }, [companyId]);
+  }, [companyId, version]);
 
   const [tab, setTab] = useState(0);
   const [showLists, setShowLists] = useState(false);
@@ -283,7 +284,9 @@ const VIEWS: { id: View; label: string }[] = [
 ];
 
 export default function TeamDashboard() {
-  const { model, filteredRows, refMonth, salesCors, companyId } = useData();
+  const { model, data, filteredRows, refMonth, salesCors, companyId } = useData();
+  // start reading both enquiry sheets and the NBD leads at once, so switching the view is instant
+  useEffect(() => { fetchAllEnquiries(companyId).catch(() => {}); fetchLeads(companyId).catch(() => {}); }, [companyId, data]);
   const t = useTheme();
   const viz = t.palette.mode === 'dark' ? VIZ.dark : VIZ.light;
   // the view lives in the address (#/team?view=nbd) so a link opens it
@@ -436,7 +439,7 @@ export default function TeamDashboard() {
         </>)}
 
         {view === 'crr' && (<>
-          <EnquirySection companyId={companyId} codes={codes} inMonths={inMonths} when={when} palette={viz.series} trendMonths={fy} source={source} by={by} />
+          <EnquirySection companyId={companyId} codes={codes} inMonths={inMonths} when={when} palette={viz.series} trendMonths={fy} source={source} by={by} version={data} />
           <Grid size={{ xs: 12, md: 6 }}>
             <KpiTile color="warning" icon={<LoyaltyOutlined />} label={`Customer retention · Apr–${mkLabel(refMonth)}`} value={d.crr.base ? `${pct(d.crr.retained, d.crr.base)}%` : '–'}
               sub={`${d.crr.retained} of ${d.crr.base} last-FY parties bought again · ${d.crr.lost.length} lost (${fmtMT(d.crr.lost.reduce((a, l) => a + l.lyQty, 0))} last FY)`} onClick={() => openList(0)} hint="Show the lost parties" />
@@ -468,7 +471,7 @@ export default function TeamDashboard() {
           </Grid>
         </>)}
 
-        {view === 'nbd' && <NbdSection companyId={companyId} inMonths={inMonths} when={when} palette={viz.series} billed={billed} trendMonths={fy} />}
+        {view === 'nbd' && <NbdSection companyId={companyId} inMonths={inMonths} when={when} palette={viz.series} billed={billed} trendMonths={fy} version={data} />}
       </Grid>
     </Box>
   );

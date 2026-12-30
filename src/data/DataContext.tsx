@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DEFAULT_COMPANY } from '../config';
 import { buildModel, type Model, type ScootRow } from '../lib/analytics';
-import { ApiError, fetchData, getToken, refreshToken, setToken, signOut as apiSignOut, tokenMinutesLeft, type ApiCall, type ApiData } from '../lib/api';
+import { ApiError, clearSheetCache, fetchData, getToken, refreshToken, setToken, signOut as apiSignOut, tokenMinutesLeft, type ApiCall, type ApiData } from '../lib/api';
 import { mk } from '../lib/format';
 
 export interface Filters {
@@ -124,7 +124,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     needSignIn: needSignIn && !getToken(),
     signIn: (t) => { setToken(t); setNeedSignIn(false); setNonce((x) => ({ n: x.n + 1, fresh: false })); },
     signOut: () => { apiSignOut(); setData(null); setNeedSignIn(true); },
-    reload: (fresh = true) => setNonce((x) => ({ n: x.n + 1, fresh })),
+    reload: (fresh = true) => { if (fresh) clearSheetCache(); setNonce((x) => ({ n: x.n + 1, fresh })); },
     refMonth,
     setRefMonth,
     filters,

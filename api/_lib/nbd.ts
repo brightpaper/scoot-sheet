@@ -2,6 +2,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { NBD } from './config.js';
 import { batchGet, rangeOf } from './google.js';
+import { cached } from './sheetCache.js';
 
 /**
  * SURAT New Client Enquiry To Order FMS, read only: one row per new-client lead, then five
@@ -93,7 +94,11 @@ export function parseLeads(rows: unknown[][]): Lead[] {
   return out;
 }
 
-export async function readLeads(): Promise<Lead[]> {
+export function readLeads(fresh = false): Promise<Lead[]> {
+  return cached('nbd', readNow, fresh || !!(!process.env.VERCEL && process.env.DEV_DATA_DIR));
+}
+
+async function readNow(): Promise<Lead[]> {
   const dev = (!process.env.VERCEL && process.env.DEV_DATA_DIR) || '';
   if (dev) {
     const rows = await fs.readFile(path.join(dev, 'nbd-fms.json'), 'utf8').then((x) => JSON.parse(x) as unknown[][]).catch(() => []);

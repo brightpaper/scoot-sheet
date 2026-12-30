@@ -2,6 +2,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { INDENT } from './config.js';
 import { batchGet, batchUpdate, getTabs, rangeOf, type TabInfo } from './google.js';
+import { cached, dropCached } from './sheetCache.js';
 
 /**
  * Surat Indent FMS, mirroring its own web forms (apps-script/surat-indent):
@@ -87,7 +88,12 @@ async function doersByEq(): Promise<Map<string, string>> {
   return m;
 }
 
-export async function readEnquiries(): Promise<Enquiry[]> {
+/** Cached for a minute (sheetCache); a write here drops it. */
+export function readEnquiries(fresh = false): Promise<Enquiry[]> {
+  return cached('indent', readEnquiriesNow, fresh || !!devDir());
+}
+
+async function readEnquiriesNow(): Promise<Enquiry[]> {
   const [rows, doers] = await Promise.all([fmsRows(), doersByEq()]);
   if (!rows.length) return [];
   const c = fmsCols(rows[0]);
@@ -176,6 +182,7 @@ export async function addEnquiry(e: NewEnquiry): Promise<string> {
     },
   });
   await batchUpdate(INDENT.spreadsheetId, requests);
+  dropCached('indent');
   return `EQ-${String(row - 1).padStart(3, '0')}`;
 }
 
@@ -229,4 +236,5 @@ export async function answerStep3(a: StepAnswer): Promise<void> {
     });
   });
   await batchUpdate(INDENT.spreadsheetId, requests);
+  dropCached('indent');
 }

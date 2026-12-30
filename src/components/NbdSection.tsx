@@ -109,8 +109,8 @@ const billedCols: GridColDef<NewParty>[] = [
  * in the months picked - how many came, how far they got in the five steps, who converted them,
  * what is late, why they were lost - plus the parties billed for the first time (sale data).
  */
-export default function NbdSection({ companyId, inMonths, when, palette, billed, trendMonths }: {
-  companyId: string; inMonths: (mk: number) => boolean; when: string; palette: string[]; billed: NewParty[]; trendMonths: number[];
+export default function NbdSection({ companyId, inMonths, when, palette, billed, trendMonths, version }: {
+  companyId: string; inMonths: (mk: number) => boolean; when: string; palette: string[]; billed: NewParty[]; trendMonths: number[]; version: unknown;
 }) {
   const [leads, setLeads] = useState<Lead[] | null>(null);
   const [err, setErr] = useState('');
@@ -121,7 +121,7 @@ export default function NbdSection({ companyId, inMonths, when, palette, billed,
     setErr('');
     fetchLeads(companyId).then((x) => live && setLeads(x), (e: Error) => live && setErr(e.message));
     return () => { live = false; };
-  }, [companyId]);
+  }, [companyId, version]);
 
   const [showLists, setShowLists] = useState(false);
   const openList = (i: number) => { setTab(i); setShowLists(true); };
