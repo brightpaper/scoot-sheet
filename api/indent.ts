@@ -1,7 +1,7 @@
 import { HttpError, requireUser } from './_lib/auth.js';
 import { companyById, INDENT } from './_lib/config.js';
 import { handler, qs } from './_lib/http.js';
-import { addEnquiry, answerStep3, enquiriesFor, partyKey, readEnquiries } from './_lib/indent.js';
+import { addEnquiry, answerStep3, enquiriesFor, indentCompany, partyKey, readEnquiries } from './_lib/indent.js';
 import { readFactoryEnquiries } from './_lib/factory.js';
 import { loadCompany } from './_lib/load.js';
 import { scopeFor } from './_lib/scope.js';
@@ -39,7 +39,8 @@ export default handler(async (req) => {
         return [];
       }),
     ]);
-    const enquiries = [...indent, ...factory].reverse().flatMap((e) => {
+    // Surat Indent: Bright Paper, except the ones marked SJAE (indentCompany)
+    const enquiries = [...indent.filter((e) => indentCompany(e) === c.id), ...factory].reverse().flatMap((e) => {
       const p = byKey.get(partyKey(e.party));
       if (!p && !u.owner) return [];
       return [{ ...e, code: p?.code || '', partyName: p?.name || '' }];

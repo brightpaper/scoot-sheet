@@ -113,6 +113,14 @@ async function readEnquiriesNow(): Promise<Enquiry[]> {
 }
 
 /**
+ * Which company a Surat Indent enquiry belongs to: almost all are Bright Paper; SJAE when the
+ * Firm name says Shri Jay Ambe / SJAE or the party name carries "(SJAE)".
+ */
+export function indentCompany(e: Pick<Enquiry, 'firm' | 'party'>): 'bp' | 'sjae' {
+  return /JAY\s*AMBE|\bSJAE\b/i.test(e.firm) || /\bSJAE\b/i.test(e.party) ? 'sjae' : 'bp';
+}
+
+/**
  * The enquiries of one party, newest first — from any firm: the indent form lets you pick
  * Bright Paper or SJAE for the same party, and the firm is shown next to each one.
  */
