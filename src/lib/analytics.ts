@@ -251,8 +251,9 @@ export function buildModel(data: ApiData, refMonth: number): Model {
     });
   }
 
-  // listData_() order: red -> amber -> dormant -> green, biggest gap first
-  rows.sort((a, b) => a.status.rank - b.status.rank || b.gapKg - a.gapKg || a.name.localeCompare(b.name));
+  // biggest 3-month average quantity first (both companies); the old listData_() order was
+  // red -> amber -> dormant -> green, biggest gap first: a.status.rank - b.status.rank || b.gapKg - a.gapKg
+  rows.sort((a, b) => b.avg3Qty - a.avg3Qty || b.gapKg - a.gapKg || a.name.localeCompare(b.name));
 
   return {
     refMonth,
