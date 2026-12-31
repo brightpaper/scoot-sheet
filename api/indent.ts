@@ -39,7 +39,7 @@ export default handler(async (req) => {
         return [];
       }),
     ]);
-    // Surat Indent: Bright Paper, except the ones marked SJAE (indentCompany)
+    // Surat Indent: Bright Paper, except firm Shri Jay Ambe (indentCompany)
     const enquiries = [...indent.filter((e) => indentCompany(e) === c.id), ...factory].reverse().flatMap((e) => {
       const p = byKey.get(partyKey(e.party));
       if (!p && !u.owner) return [];

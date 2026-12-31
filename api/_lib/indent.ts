@@ -113,11 +113,12 @@ async function readEnquiriesNow(): Promise<Enquiry[]> {
 }
 
 /**
- * Which company a Surat Indent enquiry belongs to: almost all are Bright Paper; SJAE when the
- * Firm name says Shri Jay Ambe / SJAE or the party name carries "(SJAE)".
+ * Which company a Surat Indent enquiry belongs to: only its Firm name decides. SJAE when it is
+ * Shri Jay Ambe (SHRI JAY AMBE ENTERPRISES / SHRI JAY AMBE GODOWN); everything else, blank included,
+ * is Bright Paper. "(SJAE)" in the party name does not count.
  */
-export function indentCompany(e: Pick<Enquiry, 'firm' | 'party'>): 'bp' | 'sjae' {
-  return /JAY\s*AMBE|\bSJAE\b/i.test(e.firm) || /\bSJAE\b/i.test(e.party) ? 'sjae' : 'bp';
+export function indentCompany(e: Pick<Enquiry, 'firm'>): 'bp' | 'sjae' {
+  return /^\s*SHRI\s+JAY\s+AMBE\b/i.test(e.firm) ? 'sjae' : 'bp';
 }
 
 /**
