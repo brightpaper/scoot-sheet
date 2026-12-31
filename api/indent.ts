@@ -1,8 +1,8 @@
 import { HttpError, requireUser } from './_lib/auth.js';
-import { companyById, INDENT } from './_lib/config.js';
+import { companyById, FACTORY, INDENT } from './_lib/config.js';
 import { handler, qs } from './_lib/http.js';
 import { addEnquiry, answerStep3, enquiriesFor, indentCompany, partyKey, readEnquiries } from './_lib/indent.js';
-import { readFactoryEnquiries } from './_lib/factory.js';
+import { answerFactoryStep2, readFactoryEnquiries } from './_lib/factory.js';
 import { loadCompany } from './_lib/load.js';
 import { scopeFor } from './_lib/scope.js';
 
@@ -14,6 +14,8 @@ const title = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCa
  *   GET  /api/indent?company=bp&code=CA0001         -> { enquiries, options }
  *   POST { action: 'enquiry', company, code, ... }  -> new enquiry, returns its EQ number
  *   POST { action: 'status', company, code, eq, status: YES|NO, supplier, qty, remark }
+ *   POST { action: 'status', source: 'factory', company: 'sjae', code, eq, status, quality, size, gsm, qty, reason }
+ *        -> the Factory YES / NO, through the Factory Inbox (SJAE parties only)
  */
 export default handler(async (req) => {
   const b = req.method === 'POST'
@@ -57,13 +59,22 @@ export default handler(async (req) => {
   const match = (n: string) => INDENT.salesPeople.find((p) => p.toUpperCase() === n.toUpperCase());
   const own = match(party.coordinator || '') || match(u.name) || title(party.coordinator || u.name);
 
+  // the Factory FMS belongs to SJAE: its enquiries of this party, newest first
+  const factoryOf = async (fresh = false) => (c.id === 'sjae' ? enquiriesFor(await readFactoryEnquiries(fresh), party.name) : []);
+
   if (req.method === 'GET') {
-    const enquiries = enquiriesFor(await readEnquiries(), party.name);
+    const [indent, factory] = await Promise.all([
+      readEnquiries(),
+      factoryOf().catch((e: Error) => { console.error('Factory FMS could not be read:', e); return []; }),
+    ]);
+    const stamp = (d: string) => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s*(\d{1,2})?:?(\d{2})?:?(\d{2})?/.exec(d); return m ? `${m[3]}${m[2].padStart(2, '0')}${m[1].padStart(2, '0')}${(m[4] || '0').padStart(2, '0')}${m[5] || '00'}${m[6] || '00'}` : ''; };
+    const enquiries = [...enquiriesFor(indent, party.name), ...factory].sort((x, y) => stamp(y.date).localeCompare(stamp(x.date)));
     return {
       enquiries,
       options: {
         firm: INDENT.firmOf[c.id], firms: INDENT.firms, salesPeople: INDENT.salesPeople, doers: INDENT.doers,
         modes: INDENT.modes, locations: INDENT.locations, suppliers: INDENT.suppliers, salesPerson: u.owner ? '' : own,
+        ...(c.id === 'sjae' ? { factory: { qualities: FACTORY.qualities, noReasons: FACTORY.noReasons } } : {}),
       },
     };
   }
@@ -87,6 +98,30 @@ export default handler(async (req) => {
     if (missing.length) throw new HttpError(400, `Please fill: ${missing.join(', ')}.`);
     const eq = await addEnquiry(e);
     return { eq, msg: `Enquiry ${eq} sent to Surat Indent.` };
+  }
+
+  if (b.action === 'status' && b.source === 'factory') {
+    if (c.id !== 'sjae') throw new HttpError(400, 'Factory enquiries belong to SJAE.');
+    const eq = str(b.eq).toUpperCase();
+    const status = str(b.status).toUpperCase();
+    if (status !== 'YES' && status !== 'NO') throw new HttpError(400, 'Choose YES or NO.');
+    const mine = (await factoryOf(true)).find((x) => x.eq.toUpperCase() === eq);
+    if (!mine) throw new HttpError(404, `${eq} is not a Factory enquiry of ${party.name}.`);
+    if (mine.status) throw new HttpError(409, `${eq} is already marked ${mine.status}.`);
+    const num = (v: unknown): number | '' => { const t = str(v).replace(/,/g, ''); return t === '' ? '' : Number(t); };
+    const a = {
+      status: status as 'YES' | 'NO', quality: str(b.quality), size: str(b.size), gsm: num(b.gsm), qty: num(b.qty), reason: str(b.reason),
+    };
+    if (status === 'YES') {
+      // the Factory step form's own rules: Quality from its list, Size and GSM required, numbers above 0
+      const missing = [!FACTORY.qualities.includes(a.quality) && 'Quality', !a.size && 'Size', a.gsm === '' && 'GSM'].filter(Boolean);
+      if (missing.length) throw new HttpError(400, `Please fill: ${missing.join(', ')}.`);
+      for (const [k, v] of [['GSM', a.gsm], ['Order QTY', a.qty]] as const) {
+        if (v !== '' && !(Number.isFinite(v) && (v as number) > 0)) throw new HttpError(400, `${k}: write a number above 0.`);
+      }
+    } else if (!FACTORY.noReasons.includes(a.reason)) throw new HttpError(400, 'Please choose why there was no order.');
+    await answerFactoryStep2(eq, a, u.email);
+    return { msg: `${eq}: ${status === 'YES' ? 'order received' : 'marked as no order'}. The Factory sheet shows it within a minute or two.` };
   }
 
   if (b.action === 'status') {

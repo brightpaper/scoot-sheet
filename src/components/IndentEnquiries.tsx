@@ -11,9 +11,9 @@ import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { fetchIndent, postIndentStatus, type EnquiryPayload, type IndentEnquiry, type IndentOptions } from '../lib/api';
+import { fetchIndent, postFactoryStatus, postIndentStatus, type EnquiryPayload, type IndentEnquiry, type IndentOptions } from '../lib/api';
 
-/** Surat Indent enquiries of one party; `reload` after a write. */
+/** Surat Indent enquiries of one party (SJAE: plus its Factory enquiries); `reload` after a write. */
 export function useIndent(company: string, code: string | null) {
   const [enquiries, setEnquiries] = useState<IndentEnquiry[] | null>(null);
   const [options, setOptions] = useState<IndentOptions | null>(null);
@@ -70,6 +70,91 @@ export const firmShort = (f: string) =>
   !f ? '–' : /BRIGHT/i.test(f) ? 'BP' : /GODOWN/i.test(f) ? 'SJAE Godown' : /JAY AMBE/i.test(f) ? 'SJAE' : f;
 
 export const enquiryComplete = (e: EnquiryPayload) => !!(e.firm && e.required.trim() && e.salesPerson && e.mode && e.location && e.doer);
+
+/**
+ * One pending Factory enquiry (SJAE): the Factory step form's "Order Received or Not":
+ * YES with Quality, Size, GSM (and Order QTY), or NO with the reason from its list.
+ */
+function FactoryPendingRow({ e, lists, company, code, onDone }: {
+  e: IndentEnquiry; lists: NonNullable<IndentOptions['factory']>; company: string; code: string; onDone: (msg: string) => void;
+}) {
+  const [ans, setAns] = useState<'YES' | 'NO' | ''>('');
+  const [quality, setQuality] = useState('');
+  const [size, setSize] = useState('');
+  const [gsm, setGsm] = useState('');
+  const [qty, setQty] = useState(e.qty);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const num = (v: string) => /^\d+(\.\d+)?$/.test(v.replace(/,/g, '').trim()) && Number(v.replace(/,/g, '')) > 0;
+  const gsmOk = num(gsm);
+  const qtyOk = !qty.trim() || num(qty);
+  const ready = ans === 'NO' ? !!reason : ans === 'YES' && !!quality && !!size.trim() && gsmOk && qtyOk;
+  // the enquiry's own quality and size as a start, like the Factory form shows them
+  const [, q0 = '', s0 = ''] = e.required.split(' · ');
+  const open = (a: 'YES' | 'NO' | '') => {
+    setAns(a);
+    if (a === 'YES') {
+      if (!quality && lists.qualities.includes(q0)) setQuality(q0);
+      if (!size && s0) setSize(s0);
+      if (!gsm) { const g = /\*\s*(\d+)\s*$/.exec(s0); if (g) setGsm(g[1]); }
+    }
+  };
+
+  const save = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await postFactoryStatus(company, code, { eq: e.eq, status: ans as 'YES' | 'NO', quality, size, gsm, qty, reason });
+      onDone(r.msg);
+    } catch (x) {
+      setErr((x as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Box sx={{ border: 1, borderColor: 'info.light', borderRadius: 2, p: 1.5 }}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
+        <Chip size="small" color="info" label={`Factory ${e.eq}`} sx={{ fontWeight: 700 }} />
+        <Typography variant="body2" sx={{ fontWeight: 600, flex: 1, minWidth: 140 }}>{e.required || '–'}</Typography>
+        <Typography variant="caption" color="text.secondary">{e.date.slice(0, 10)} · {e.qty ? `${e.qty} KG · ` : ''}{e.salesPerson}{e.mode ? ` · ${e.mode}` : ''}</Typography>
+      </Stack>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 1 }}>
+        <Typography variant="body2" sx={{ mr: 0.5 }}>Order received?</Typography>
+        <Button size="small" variant={ans === 'YES' ? 'contained' : 'outlined'} color="success" onClick={() => open(ans === 'YES' ? '' : 'YES')}>Yes</Button>
+        <Button size="small" variant={ans === 'NO' ? 'contained' : 'outlined'} color="error" onClick={() => open(ans === 'NO' ? '' : 'NO')}>No</Button>
+      </Stack>
+      {ans && (
+        <Stack spacing={1.25} sx={{ mt: 1.5 }}>
+          {ans === 'YES' ? (
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.25 }}>
+              <TextField select size="small" label="Quality" value={quality} onChange={(x) => setQuality(x.target.value)} required error={!quality}>
+                {lists.qualities.map((q) => <MenuItem key={q} value={q}>{q}</MenuItem>)}
+              </TextField>
+              <TextField size="small" label="Size" value={size} onChange={(x) => setSize(x.target.value)} required error={!size.trim()} />
+              <TextField size="small" label="GSM" value={gsm} onChange={(x) => setGsm(x.target.value)} required error={!gsmOk}
+                slotProps={{ htmlInput: { inputMode: 'decimal' } }} />
+              <TextField size="small" label="Order QTY (KG)" value={qty} onChange={(x) => setQty(x.target.value)} error={!qtyOk}
+                helperText="Optional" slotProps={{ htmlInput: { inputMode: 'decimal' } }} />
+            </Box>
+          ) : (
+            <TextField select size="small" label="Why no order?" value={reason} onChange={(x) => setReason(x.target.value)} required error={!reason} fullWidth>
+              {lists.noReasons.map((r) => <MenuItem key={r} value={r}>{r}</MenuItem>)}
+            </TextField>
+          )}
+          {err && <Alert severity="error">{err}</Alert>}
+          <Box>
+            <Button variant="contained" size="small" disabled={!ready || busy} onClick={save}>
+              {busy ? 'Saving…' : ans === 'YES' ? 'Save · order received' : 'Save · no order'}
+            </Button>
+          </Box>
+        </Stack>
+      )}
+    </Box>
+  );
+}
 
 /** One pending enquiry: "Order received?" YES (supplier + qty) / NO. */
 function PendingRow({ e, options, company, code, onDone }: {
@@ -148,24 +233,25 @@ export default function PendingEnquiries({ company, code, indent, onSaved, card 
   const body = (
     <Stack spacing={1.25}>
       <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
-        <Typography variant="subtitle2">Pending enquiries · Surat Indent</Typography>
+        <Typography variant="subtitle2">Pending enquiries · {options?.factory ? 'Surat Indent + Factory' : 'Surat Indent'}</Typography>
         {enquiries && <Chip size="small" color={pending.length ? 'warning' : 'default'} label={`${pending.length} pending`} />}
       </Stack>
       {error && <Alert severity="error">{error}</Alert>}
       {!enquiries && !error && <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}><CircularProgress size={16} /><Typography variant="caption">Loading…</Typography></Stack>}
       {enquiries && !pending.length && <Typography variant="body2" color="text.secondary">No pending enquiry for this party.</Typography>}
-      {options && pending.map((e) => (
-        <PendingRow key={e.eq} e={e} options={options} company={company} code={code} onDone={(m) => { onSaved?.(m); reload(); }} />
+      {options && pending.map((e) => (e.source === 'factory'
+        ? options.factory && <FactoryPendingRow key={`f:${e.eq}`} e={e} lists={options.factory} company={company} code={code} onDone={(m) => { onSaved?.(m); reload(); }} />
+        : <PendingRow key={e.eq} e={e} options={options} company={company} code={code} onDone={(m) => { onSaved?.(m); reload(); }} />
       ))}
       {!!done.length && (
         <Box>
           <Typography variant="caption" color="text.secondary">Answered</Typography>
           {done.map((e) => (
-            <Stack key={e.eq} direction="row" spacing={1} sx={{ alignItems: 'center', py: 0.25, flexWrap: 'wrap' }}>
-              <Chip size="small" variant="outlined" label={e.eq} />
+            <Stack key={`${e.source}:${e.eq}`} direction="row" spacing={1} sx={{ alignItems: 'center', py: 0.25, flexWrap: 'wrap' }}>
+              <Chip size="small" variant="outlined" label={e.source === 'factory' ? `Factory ${e.eq}` : e.eq} />
               <Chip size="small" color={e.status === 'YES' ? 'success' : 'error'} label={e.status} sx={{ height: 20 }} />
               <Typography variant="caption" color="text.secondary">
-                {e.date.slice(0, 10)} · {firmShort(e.firm)} · {e.required}{e.supplier ? ` · ${e.supplier}` : ''}{e.qty ? ` · ${e.qty} KG` : ''}{e.po ? ` · PO ${e.po}` : ''}
+                {e.date.slice(0, 10)} · {e.source === 'factory' ? 'Factory' : firmShort(e.firm)} · {e.required}{e.source !== 'factory' && e.supplier ? ` · ${e.supplier}` : ''}{e.qty ? ` · ${e.qty} KG` : ''}{e.po ? ` · ${e.source === 'factory' ? 'Agreement' : 'PO'} ${e.po}` : ''}
               </Typography>
             </Stack>
           ))}

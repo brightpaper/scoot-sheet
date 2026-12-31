@@ -152,6 +152,15 @@ export const FACTORY = {
   fmsHeaderRow: 6,
   doerTab: 'Doer Emails', // Step Name | Doer Email | Doer Name
   yesNoStep: 'order received or not',
+  // YES / NO is written the way the Factory's own step form writes it: one row in the light Inbox
+  // spreadsheet (its script's INBOX_ID, tab "Inbox"); the script's trigger moves it to Data every minute.
+  // The robot account needs Editor on the Inbox spreadsheet only (not on the Factory sheet).
+  inboxId: process.env.FACTORY_INBOX_ID || '',
+  inboxTab: 'Inbox', // KAB | UNIQUE KEY | STEP | DATA (JSON keyed by the Data tab headers)
+  // the step form's lists (apps-script/factory/form.gs INDENT_QUALITY / INDENT_NO_REASONS)
+  qualities: ['COMMERCIAL', 'CRAFT', 'HIGH BRIGHT', 'SUN PRIME', 'AURA BRILLIENT', 'AURA FOLD PLUS', 'AURA GRAFIK',
+    'SJAE-1', 'SJAE-2', 'SJAE-4', 'SJAE-5', 'AURA PREMIUM'],
+  noReasons: ['Size mismatch', 'Party not response', 'Material not available'],
 };
 
 /** SURAT New Client Enquiry To Order FMS (NBD leads): read only. Robot account needs Viewer. */

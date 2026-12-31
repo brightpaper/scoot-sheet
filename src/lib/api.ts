@@ -195,11 +195,13 @@ export interface IndentEnquiry {
   eq: string; date: string; firm: string; party: string; required: string; salesPerson: string;
   mode: string; location: string; status: string; remark: string; supplier: string; qty: string; po: string;
   doer?: string; // Doer Name of the YES / NO step (Sales Co-ordinator)
-  source?: 'indent' | 'factory'; // Surat Indent or the Factory Enquiry FMS (only in ?all=1)
+  source?: 'indent' | 'factory'; // Surat Indent or the Factory Enquiry FMS (SJAE)
 }
 export interface IndentOptions {
   firm: string; firms: string[]; salesPeople: string[]; doers: string[]; modes: string[];
   locations: string[]; suppliers: string[]; salesPerson: string;
+  /** SJAE only: the Factory step form's lists, for the YES / NO of Factory enquiries */
+  factory?: { qualities: string[]; noReasons: string[] };
 }
 export const fetchIndent = (company: string, code: string) =>
   call<{ enquiries: IndentEnquiry[]; options: IndentOptions }>(`/api/indent?company=${encodeURIComponent(company)}&code=${encodeURIComponent(code)}`);
@@ -211,6 +213,11 @@ export const postEnquiry = (company: string, code: string, e: EnquiryPayload) =>
 
 export const postIndentStatus = (company: string, code: string, a: { eq: string; status: 'YES' | 'NO'; supplier: string; qty: string; remark: string }) =>
   call<{ msg: string }>('/api/indent', { method: 'POST', body: JSON.stringify({ action: 'status', company, code, ...a }) })
+    .then((r) => { clearSheetCache(); return r; });
+/** Factory enquiry YES / NO (SJAE): goes to the Factory Inbox, the Factory sheet shows it within a minute or two. */
+export interface FactoryAnswer { eq: string; status: 'YES' | 'NO'; quality: string; size: string; gsm: string; qty: string; reason: string }
+export const postFactoryStatus = (company: string, code: string, a: FactoryAnswer) =>
+  call<{ msg: string }>('/api/indent', { method: 'POST', body: JSON.stringify({ action: 'status', source: 'factory', company, code, ...a }) })
     .then((r) => { clearSheetCache(); return r; });
 export type IndentRow = IndentEnquiry & { code: string; partyName: string };
 /*
