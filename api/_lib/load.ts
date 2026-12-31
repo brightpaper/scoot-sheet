@@ -488,12 +488,19 @@ export async function loadCompany(c: CompanyServerConfig, fresh = false): Promis
     loadDnd(fresh),
     other ? loadRaw(other).catch(() => null) : Promise.resolve(null),
   ]);
-  if (!master.length) return raw;
+  if (!master.length) return withFixedPeople(c, raw);
   const here = new Set(raw.sales.map((s) => s.code));
   const there = new Set((otherRaw?.sales ?? []).map((s) => s.code));
   // same calls array as the cache, so addCachedCall() still shows a new call at once
   const parties = withDoNotDeal(c.id, partiesFromMaster(c.id, master, raw.parties, here, there), dnd, raw.parties, master);
-  return { ...raw, parties, fromMaster: true };
+  return withFixedPeople(c, { ...raw, parties, fromMaster: true });
+}
+
+/** A company with fixed people (SJAE) puts them on every party, over the Company Master's names. */
+export function withFixedPeople(c: Pick<CompanyServerConfig, 'fixedPeople'>, d: CompanyData): CompanyData {
+  const f = c.fixedPeople;
+  if (!f) return d;
+  return { ...d, parties: d.parties.map((p) => ({ ...p, coordinator: f.exec, salesCor: f.salesCor })) };
 }
 
 /* ---------- Status column: written from the app ---------- */

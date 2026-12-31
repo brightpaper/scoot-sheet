@@ -17,6 +17,8 @@ export interface CompanyServerConfig {
   gids: { lastYearSale: string; currentYearSale: string; callLog: string; partyMaster: string };
   access: Access;
   salesmen: string[]; // CFG.CALL_LOG.SALESMEN — dropdown for owners
+  /** Same people on every party of this company, whatever the Company Master says (SJAE: Lokesh / Ramesh). */
+  fixedPeople?: { exec: string; salesCor: string };
 }
 
 const OWNERS = [
@@ -85,6 +87,8 @@ export const COMPANIES: CompanyServerConfig[] = [
       },
     },
     salesmen: ['SALESCO01', 'SALESCO02', 'DEV', 'SURESH', 'LOKESH', 'RAMESH', 'NARENDRA', 'HARSH'],
+    // owner's rule: in SJAE the Marketing Executive is always Lokesh and the Sales Co-ordinator always Ramesh
+    fixedPeople: { exec: 'LOKESH', salesCor: 'RAMESH' },
   },
 ];
 
