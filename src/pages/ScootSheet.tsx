@@ -135,7 +135,8 @@ export default function ScootSheet() {
         field: 'gapKg', headerName: 'Monthly Gap', type: 'number', width: 115,
         renderCell: (p) => p.row.gapKg > 0 ? <Typography variant="body2" sx={{ fontWeight: 700, color: 'error.main' }}>{fmtKg(p.row.gapKg)}</Typography> : '',
       },
-      {
+      // no Call column in the Do not deal list: those parties are not called
+      ...(dnd ? [] : [{
         field: 'actions', headerName: 'Call', width: 60, align: 'center', headerAlign: 'center', sortable: false, filterable: false, disableExport: true,
         renderCell: (p) => canCall(p.row) && (
           <Tooltip title="Log call">
@@ -144,7 +145,7 @@ export default function ScootSheet() {
             </IconButton>
           </Tooltip>
         ),
-      },
+      } satisfies GridColDef<ScootRow>]),
       { field: 'coordinator', headerName: 'Marketing Executive', width: 150 },
       { field: 'salesCor', headerName: 'Sales Co-ordinator', width: 150 },
       {
@@ -230,7 +231,7 @@ export default function ScootSheet() {
       {phone ? (
         <Stack spacing={1.5}>
           {rows.slice(0, shown).map((r) => (
-            <PartyCard key={r.code} row={r} refMonth={refMonth} onOpen={() => open(r.code)} onCall={canCall(r) ? () => setCallFor(r) : undefined} />
+            <PartyCard key={r.code} row={r} refMonth={refMonth} onOpen={() => open(r.code)} onCall={!dnd && canCall(r) ? () => setCallFor(r) : undefined} />
           ))}
           {!rows.length && <Typography color="text.secondary" sx={{ py: 4, textAlign: 'center' }}>No parties match.</Typography>}
           {shown < rows.length && (
