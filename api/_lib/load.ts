@@ -409,12 +409,27 @@ const cache = new Map<string, { at: number; data: CompanyData }>();
 let masterCache: { at: number; rows: MasterRow[] } | null = null;
 let dndCache: { at: number; rows: DndRow[] } | null = null;
 const TTL = 60_000; // 60 s, like the 45 s list cache in Code.gs
+// The other company is read only for which parties have bills there: that may be 5 minutes old.
+const OTHER_TTL = 5 * 60_000;
+// Requests that arrive together share one read (Google allows 60 reads a minute for everyone)
+const reading = new Map<string, Promise<unknown>>();
+function once<T>(key: string, load: () => Promise<T>): Promise<T> {
+  let p = reading.get(key) as Promise<T> | undefined;
+  if (!p) {
+    p = load().finally(() => reading.delete(key));
+    reading.set(key, p);
+  }
+  return p;
+}
 
 /** One company's own sheet: sales, Code tab, call log. */
-async function loadRaw(c: CompanyServerConfig, fresh = false): Promise<CompanyData> {
+async function loadRaw(c: CompanyServerConfig, fresh = false, maxAge = TTL): Promise<CompanyData> {
   const hit = cache.get(c.id);
-  if (!fresh && hit && Date.now() - hit.at < TTL) return hit.data;
+  if (!fresh && hit && Date.now() - hit.at < maxAge) return hit.data;
+  return fresh ? readRaw(c, true) : once(`raw:${c.id}`, () => readRaw(c, false));
+}
 
+async function readRaw(c: CompanyServerConfig, fresh: boolean): Promise<CompanyData> {
   let data: CompanyData;
   const devDir = !process.env.VERCEL && process.env.DEV_DATA_DIR;
   if (devDir) {
@@ -440,6 +455,10 @@ async function loadRaw(c: CompanyServerConfig, fresh = false): Promise<CompanyDa
 /** The Company Master tab (shared by both companies). Empty when it can't be read. */
 async function loadMaster(fresh = false): Promise<MasterRow[]> {
   if (!fresh && masterCache && Date.now() - masterCache.at < TTL) return masterCache.rows;
+  return fresh ? readMaster(true) : once('master', () => readMaster(false));
+}
+
+async function readMaster(fresh: boolean): Promise<MasterRow[]> {
   let rows: MasterRow[] = [];
   try {
     const devDir = !process.env.VERCEL && process.env.DEV_DATA_DIR;
@@ -462,6 +481,10 @@ async function loadMaster(fresh = false): Promise<MasterRow[]> {
 /** The "Do Not Deal" tab of the Company Master sheet. Empty when it can't be read. */
 async function loadDnd(fresh = false): Promise<DndRow[]> {
   if (!fresh && dndCache && Date.now() - dndCache.at < TTL) return dndCache.rows;
+  return fresh ? readDnd(true) : once('dnd', () => readDnd(false));
+}
+
+async function readDnd(fresh: boolean): Promise<DndRow[]> {
   let rows: DndRow[] = [];
   try {
     const devDir = !process.env.VERCEL && process.env.DEV_DATA_DIR;
@@ -486,7 +509,7 @@ export async function loadCompany(c: CompanyServerConfig, fresh = false): Promis
     loadRaw(c, fresh),
     loadMaster(fresh),
     loadDnd(fresh),
-    other ? loadRaw(other).catch(() => null) : Promise.resolve(null),
+    other ? loadRaw(other, false, OTHER_TTL).catch(() => null) : Promise.resolve(null),
   ]);
   if (!master.length) return withFixedPeople(c, raw);
   const here = new Set(raw.sales.map((s) => s.code));

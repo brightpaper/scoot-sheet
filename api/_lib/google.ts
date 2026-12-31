@@ -50,7 +50,9 @@ const getClient = () => (clientP ??= makeClient().catch((e) => { clientP = null;
 
 const BASE = 'https://sheets.googleapis.com/v4/spreadsheets';
 
-async function gfetch<T>(url: string, init?: { method?: string; body?: unknown }): Promise<T> {
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function gfetch<T>(url: string, init?: { method?: string; body?: unknown }, attempt = 0): Promise<T> {
   const client = await getClient();
   try {
     const r = await client.request<T>({ url, method: (init?.method as 'GET' | 'POST') || 'GET', data: init?.body });
@@ -59,6 +61,11 @@ async function gfetch<T>(url: string, init?: { method?: string; body?: unknown }
     const err = e as { response?: { status?: number; data?: { error?: { message?: string } } }; message?: string };
     const status = err.response?.status;
     const msg = err.response?.data?.error?.message || err.message || 'Google Sheets error';
+    // Google allows the robot account 60 reads a minute for everyone together: wait a little and try again
+    if (status === 429) {
+      if (attempt < 2) { await sleep(attempt ? 8000 : 3000); return gfetch<T>(url, init, attempt + 1); }
+      throw new Error('Google Sheets is busy right now (too many reads in one minute). Wait a minute and press refresh.');
+    }
     if (status === 403 || status === 404) {
       throw new Error(`The robot account cannot open this sheet. Share the sheet with the service account email as Editor. (${msg})`);
     }
@@ -69,10 +76,20 @@ async function gfetch<T>(url: string, init?: { method?: string; body?: unknown }
 export interface TabInfo { sheetId: number; title: string; rowCount: number; columnCount: number }
 
 const metaCache = new Map<string, { at: number; tabs: TabInfo[] }>();
+const metaReading = new Map<string, Promise<TabInfo[]>>(); // one read when several ask at once
 
 export async function getTabs(spreadsheetId: string): Promise<TabInfo[]> {
   const hit = metaCache.get(spreadsheetId);
   if (hit && Date.now() - hit.at < 5 * 60_000) return hit.tabs;
+  let p = metaReading.get(spreadsheetId);
+  if (!p) {
+    p = readTabs(spreadsheetId).finally(() => metaReading.delete(spreadsheetId));
+    metaReading.set(spreadsheetId, p);
+  }
+  return p;
+}
+
+async function readTabs(spreadsheetId: string): Promise<TabInfo[]> {
   const data = await gfetch<{ sheets: { properties: { sheetId: number; title: string; gridProperties: { rowCount: number; columnCount: number } } }[] }>(
     `${BASE}/${spreadsheetId}?fields=sheets.properties(sheetId,title,gridProperties(rowCount,columnCount))`,
   );
