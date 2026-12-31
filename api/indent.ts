@@ -74,7 +74,7 @@ export default handler(async (req) => {
       options: {
         firm: INDENT.firmOf[c.id], firms: INDENT.firms, salesPeople: INDENT.salesPeople, doers: INDENT.doers,
         modes: INDENT.modes, locations: INDENT.locations, suppliers: INDENT.suppliers, salesPerson: u.owner ? '' : own,
-        ...(c.id === 'sjae' ? { factory: { qualities: FACTORY.qualities, noReasons: FACTORY.noReasons } } : {}),
+        ...(c.id === 'sjae' ? { factory: { qualities: FACTORY.qualities, noReasons: FACTORY.noReasons, formUrl: FACTORY.formUrl } } : {}),
       },
     };
   }

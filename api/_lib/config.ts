@@ -156,6 +156,9 @@ export const FACTORY = {
   // spreadsheet (its script's INBOX_ID, tab "Inbox"); the script's trigger moves it to Data every minute.
   // The robot account needs Editor on the Inbox spreadsheet only (not on the Factory sheet).
   inboxId: process.env.FACTORY_INBOX_ID || '1r2BJ59DtJjGGiJVPCqRvT8D3_YfXegoSKvB7VhCeyKs', // "GODOWN INBOX — step form"
+  // SJAE "Order milega": the Factory's own enquiry form (its web app /exec link), opened in a new tab,
+  // so the EQ number comes from the Factory script's counter. Empty = no link set yet.
+  formUrl: process.env.FACTORY_FORM_URL || '',
   inboxTab: 'Inbox', // KAB | UNIQUE KEY | STEP | DATA (JSON keyed by the Data tab headers)
   // the step form's lists (apps-script/factory/form.gs INDENT_QUALITY / INDENT_NO_REASONS)
   qualities: ['COMMERCIAL', 'CRAFT', 'HIGH BRIGHT', 'SUN PRIME', 'AURA BRILLIENT', 'AURA FOLD PLUS', 'AURA GRAFIK',

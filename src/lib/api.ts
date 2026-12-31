@@ -201,7 +201,7 @@ export interface IndentOptions {
   firm: string; firms: string[]; salesPeople: string[]; doers: string[]; modes: string[];
   locations: string[]; suppliers: string[]; salesPerson: string;
   /** SJAE only: the Factory step form's lists, for the YES / NO of Factory enquiries */
-  factory?: { qualities: string[]; noReasons: string[] };
+  factory?: { qualities: string[]; noReasons: string[]; formUrl: string };
 }
 export const fetchIndent = (company: string, code: string) =>
   call<{ enquiries: IndentEnquiry[]; options: IndentOptions }>(`/api/indent?company=${encodeURIComponent(company)}&code=${encodeURIComponent(code)}`);
