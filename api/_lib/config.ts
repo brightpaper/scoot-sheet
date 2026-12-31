@@ -159,7 +159,8 @@ export const FACTORY = {
   // SJAE "Order milega" from Log call: posted to the Factory script's own submitForm through its
   // AppApi.gs doPost (a separate web app deployment, Execute as Me / Anyone), so the EQ number comes
   // from the Factory counter. The token is APP_TOKEN of its Script Properties; never in code.
-  appUrl: process.env.FACTORY_APP_URL || '',
+  appUrl: process.env.FACTORY_APP_URL ||
+    'https://script.google.com/macros/s/AKfycbw9DsGnnlT51Y5Ixvj-2gKcLFA-cfHC--lQXzm2Ek8lMbPbnt_RD1SAuE_ysY-Rr7fC/exec',
   appToken: process.env.FACTORY_APP_TOKEN || '',
   // the Factory enquiry form's lists (apps-script/factory/index.html)
   types: [{ value: 'Cutting', label: 'CO - Cutting' }, { value: 'Godown', label: 'SO - Godown' }],
