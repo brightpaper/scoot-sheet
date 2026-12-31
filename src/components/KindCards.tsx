@@ -4,13 +4,13 @@ import Typography from '@mui/material/Typography';
 import { alpha, useTheme } from '@mui/material/styles';
 import type { StatusKind } from '../lib/status';
 
-/** The old Apps Script cards: ALL · URGENT · WATCH · DORMANT · HEALTHY (no NEW card). */
+/** The old Apps Script cards: ALL · URGENT · WATCH · HEALTHY (no NEW or DORMANT card). */
 export const KIND_CARDS: { key: StatusKind | ''; label: string }[] = [
   { key: '', label: 'Approved parties' },
   { key: 'red', label: 'Urgent' },
   { key: 'amber', label: 'Watch' },
   // NEW (switched off): { key: 'fresh', label: 'New' },
-  { key: 'dormant', label: 'Dormant' },
+  // Dormant card (switched off on request): { key: 'dormant', label: 'Dormant' },
   { key: 'green', label: 'Healthy' },
 ];
 
