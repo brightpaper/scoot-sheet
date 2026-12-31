@@ -12,8 +12,8 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useData } from '../data/DataContext';
 import type { ScootRow } from '../lib/analytics';
-import { postCall, postEnquiry, type EnquiryPayload } from '../lib/api';
-import PendingEnquiries, { EnquiryFields, enquiryComplete, useIndent } from './IndentEnquiries';
+import { postCall, postEnquiry, postFactoryEnquiry, type EnquiryPayload, type FactoryEnquiryPayload } from '../lib/api';
+import PendingEnquiries, { EnquiryFields, FactoryEnquiryFields, enquiryComplete, factoryEnquiryComplete, useIndent } from './IndentEnquiries';
 import CallHistory from './CallHistory';
 import { REMIND_BEFORE_MIN, prepareReminders } from './CallReminder';
 import { mobileList } from '../lib/followup';
@@ -40,8 +40,8 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
   const won = /^order\s*milega$/i.test(outcome.trim());
   // SJAE: "Order milega" goes to the Factory, through the Factory's own enquiry form (its EQ counter)
   const toFactory = companyId === 'sjae';
-  const needEnq = won && !toFactory;
-  const [copied, setCopied] = useState(false);
+  const blankFac: FactoryEnquiryPayload = { type: '', mode: 'Outbound Call', sizeGsm: '', quality: '', qty: '', salesPerson: 'Ramesh', location: 'SURAT' };
+  const [fac, setFac] = useState<FactoryEnquiryPayload>(blankFac);
   useEffect(() => { if (won) setNextTime(''); }, [won]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -54,6 +54,8 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
   const [enq, setEnq] = useState<EnquiryPayload>(blankEnq);
   const [enqDone, setEnqDone] = useState(''); // EQ number already filed (call save failed after it)
   const opts = indent.options;
+  // the enquiry form to fill before saving: Factory for SJAE, Surat Indent otherwise
+  const enqReady = toFactory ? factoryEnquiryComplete(fac) : enquiryComplete(enq);
   useEffect(() => {
     if (!won || !opts || !party) return;
     const pick = (list: string[], v: string) => list.find((x) => x.toUpperCase() === v.trim().toUpperCase()) || '';
@@ -88,7 +90,7 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
       setErr(null);
       setEnq({ firm: '', required: '', salesPerson: '', mode: '', location: '', doer: '' });
       setEnqDone('');
-      setCopied(false);
+      setFac(blankFac);
     }
   }, [open, party, data, owner]);
 
@@ -105,20 +107,24 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
     try {
       // enquiry first, so the call remark can carry its EQ number; never filed twice on a retry
       let eq = enqDone;
-      if (needEnq && !eq) {
-        eq = (await postEnquiry(companyId, party.code, enq)).eq;
+      if (won && !eq) {
+        if (toFactory) eq = (await postFactoryEnquiry(companyId, party.code, fac)).eq;
+        else {
+          eq = (await postEnquiry(companyId, party.code, enq)).eq;
+          localStorage.setItem('indentDoer', enq.doer);
+        }
         setEnqDone(eq);
-        localStorage.setItem('indentDoer', enq.doer);
       }
-      const callRemark = eq ? [remark.trim(), `Enquiry ${eq}`].filter(Boolean).join(' · ') : remark;
+      const where = toFactory ? 'Factory enquiry' : 'Enquiry';
+      const callRemark = eq ? [remark.trim(), `${where} ${eq}`].filter(Boolean).join(' · ') : remark;
       const nextVal = next ? (nextTime ? `${next}T${nextTime}` : next) : '';
       let r;
       try {
         r = await postCall({ company: companyId, code: party.code, outcome, remark: callRemark, contact, contactNo, next: nextVal, salesman: owner ? salesman : undefined });
       } catch (e) {
-        throw new Error(eq ? `Enquiry ${eq} was sent to Surat Indent, but the call was not saved: ${(e as Error).message} Press Save again (the enquiry is not sent twice).` : (e as Error).message);
+        throw new Error(eq ? `${where} ${eq} was sent to ${toFactory ? 'the Factory' : 'Surat Indent'}, but the call was not saved: ${(e as Error).message} Press Save again (the enquiry is not sent twice).` : (e as Error).message);
       }
-      if (eq) r = { ...r, msg: `${r.msg} Enquiry ${eq} sent to Surat Indent.` };
+      if (eq) r = { ...r, msg: `${r.msg} ${where} ${eq} sent${toFactory ? '' : ' to Surat Indent'}.` };
       if (owner) localStorage.setItem('salesman', salesman);
       addLocalCall(r.call);
       onSaved?.(r.msg);
@@ -169,22 +175,10 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
           </Stack>
           {won && toFactory ? (
             <Stack spacing={2}>
-              <Box sx={{ border: 1, borderColor: 'info.light', borderRadius: 2, overflow: 'hidden' }}>
-                <Box sx={{ px: 2, py: 1, bgcolor: (t) => (t.palette.mode === 'dark' ? 'rgba(2,136,209,.2)' : '#e1f5fe'), borderBottom: 1, borderColor: 'info.light' }}>
-                  <Typography variant="subtitle2">Factory enquiry</Typography>
-                  <Typography variant="caption" color="text.secondary">SJAE orders go to the Factory. Fill the enquiry in the Factory form: it gives the EQ number.</Typography>
-                </Box>
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ p: 2, alignItems: { sm: 'center' } }}>
-                  {indent.options?.factory?.formUrl ? (
-                    <Button variant="contained" color="info" href={indent.options.factory.formUrl} target="_blank" rel="noopener">Open Factory enquiry form</Button>
-                  ) : (
-                    <Typography variant="body2" color="text.secondary">{indent.options ? 'The Factory form link is not set yet.' : 'Loading…'}</Typography>
-                  )}
-                  <Button variant="outlined" size="small" onClick={() => { navigator.clipboard?.writeText(party.name).then(() => setCopied(true), () => {}); }}>
-                    {copied ? 'Party name copied' : 'Copy party name'}
-                  </Button>
-                </Stack>
-              </Box>
+              {indent.options?.factory ? <FactoryEnquiryFields party={party.name} value={fac} onChange={setFac} lists={indent.options.factory} />
+                : indent.error ? <Alert severity="error">Factory form could not be opened: {indent.error}</Alert>
+                : <Typography variant="caption" color="text.secondary">Loading the Factory form…</Typography>}
+              {enqDone && <Alert severity="info">Factory enquiry {enqDone} is already sent.</Alert>}
               <TextField
                 label="Order expected by" type="date" value={next} onChange={(e) => setNext(e.target.value)} fullWidth
                 slotProps={{ inputLabel: { shrink: true } }}
@@ -220,14 +214,14 @@ export default function LogCallDialog({ party, open, onClose, onSaved }: { party
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
-        {!busy && (!outcome || !salesman || !phoneOk || (needEnq && !enqDone && !enquiryComplete(enq))) && (
+        {!busy && (!outcome || !salesman || !phoneOk || (won && !enqDone && !enqReady)) && (
           <Typography variant="caption" color="text.secondary" sx={{ mr: 'auto' }}>
             Fill {[!salesman && 'Called by', !outcome && 'Outcome', !phoneOk && 'a 10-digit number',
-              needEnq && !enqDone && !enquiryComplete(enq) && 'the enquiry'].filter(Boolean).join(', ')} to save
+              won && !enqDone && !enqReady && 'the enquiry'].filter(Boolean).join(', ')} to save
           </Typography>
         )}
         <Button onClick={onClose} disabled={busy}>Cancel</Button>
-        <Button variant="contained" onClick={submit} disabled={busy || !outcome || !salesman || !phoneOk || (needEnq && !enqDone && !enquiryComplete(enq))}>
+        <Button variant="contained" onClick={submit} disabled={busy || !outcome || !salesman || !phoneOk || (won && !enqDone && !enqReady)}>
           {busy ? 'Saving…' : 'Save call'}
         </Button>
       </DialogActions>

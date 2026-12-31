@@ -75,6 +75,45 @@ async function readNow(): Promise<Enquiry[]> {
   return factoryEnquiries(fms, stepDoer(doers));
 }
 
+/* ---------- new enquiry: through the Factory script's own submitForm ---------- */
+
+export interface FactoryEnquiry { type: string; party: string; mode: string; sizeGsm: string; quality: string; qty: number; salesPerson: string; location: string }
+
+/**
+ * New Factory enquiry; returns its EQ number (the Factory's own series, not Surat Indent's).
+ * Posted to apps-script/factory/AppApi.gs, which runs the form's submitForm: same counter, same lock,
+ * same Inbox. Nothing is written by the robot account.
+ */
+export async function addFactoryEnquiry(e: FactoryEnquiry): Promise<string> {
+  if (devDir()) {
+    const rows = await readJson('factory-fms.json');
+    const h = rows[0].map((x) => str(x).toLowerCase());
+    const top = Math.max(0, ...rows.slice(1).map((r) => Number(str(r[h.indexOf('enquiry no.')]).replace(/\D/g, '')) || 0));
+    const eq = `EQ-${top + 1}`; // dev only: the real number comes from the Factory counter
+    const d = new Date(Date.now() + 5.5 * 3600_000).toISOString();
+    const row: string[] = Array(rows[0].length).fill('');
+    const put = (name: string, v: string) => { const i = h.indexOf(name); if (i >= 0) row[i] = v; };
+    put('timestamp', `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)} ${d.slice(11, 19)}`);
+    put('enquiry no.', eq); put('type', e.type); put('party name', e.party); put('mode of communication', e.mode);
+    put('size / gsm', e.sizeGsm); put('quality', e.quality); put('qty (kg)', String(e.qty)); put('sales person name', e.salesPerson); put('location', e.location);
+    rows.push(row);
+    await fs.writeFile(path.join(devDir(), 'factory-fms.json'), JSON.stringify(rows, null, 1));
+    return eq;
+  }
+  if (!FACTORY.appUrl || !FACTORY.appToken) throw new Error('The Factory form is not linked to the app yet (FACTORY_APP_URL / FACTORY_APP_TOKEN).');
+  // Apps Script answers a POST with a redirect to the result; fetch follows it
+  const res = await fetch(FACTORY.appUrl, {
+    method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow',
+    body: JSON.stringify({ token: FACTORY.appToken, action: 'enquiry', data: e }),
+  });
+  const text = await res.text();
+  let r: { ok?: boolean; eq?: string; error?: string };
+  try { r = JSON.parse(text); } catch { throw new Error(`The Factory form did not answer (HTTP ${res.status}). Is its app deployment "Anyone"?`); }
+  if (!r.ok || !r.eq) throw new Error(`Factory form: ${r.error || 'no EQ number came back'}`);
+  dropCached('factory');
+  return r.eq;
+}
+
 /* ---------- YES / NO: one row in the Factory Inbox, like its step form ---------- */
 
 export interface FactoryAnswer { status: 'YES' | 'NO'; quality: string; size: string; gsm: number | ''; qty: number | ''; reason: string }

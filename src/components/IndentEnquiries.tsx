@@ -11,7 +11,7 @@ import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { fetchIndent, postFactoryStatus, postIndentStatus, type EnquiryPayload, type IndentEnquiry, type IndentOptions } from '../lib/api';
+import { fetchIndent, postFactoryStatus, postIndentStatus, type EnquiryPayload, type FactoryEnquiryPayload, type IndentEnquiry, type IndentOptions } from '../lib/api';
 
 /** Surat Indent enquiries of one party (SJAE: plus its Factory enquiries); `reload` after a write. */
 export function useIndent(company: string, code: string | null) {
@@ -64,6 +64,48 @@ export function EnquiryFields({ value, onChange, options }: {
     </Box>
   );
 }
+
+/**
+ * The Factory enquiry form (same fields as its web form), for SJAE "Order milega". The party is the
+ * one being called, so it is not asked.
+ */
+export function FactoryEnquiryFields({ party, value, onChange, lists }: {
+  party: string;
+  value: FactoryEnquiryPayload;
+  onChange: (v: FactoryEnquiryPayload) => void;
+  lists: NonNullable<IndentOptions['factory']>;
+}) {
+  const set = (k: keyof FactoryEnquiryPayload) => (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...value, [k]: e.target.value });
+  const sel = (k: keyof FactoryEnquiryPayload, label: string, list: { value: string; label: string }[]) => (
+    <TextField select size="small" label={label} value={value[k]} onChange={set(k)} required fullWidth error={!value[k]}>
+      {list.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
+    </TextField>
+  );
+  const plain = (l: string[]) => l.map((x) => ({ value: x, label: x }));
+  return (
+    <Box sx={{ border: 1, borderColor: 'info.light', borderRadius: 2, overflow: 'hidden' }}>
+      <Box sx={{ px: 2, py: 1, bgcolor: (t) => (t.palette.mode === 'dark' ? 'rgba(2,136,209,.2)' : '#e1f5fe'), borderBottom: 1, borderColor: 'info.light' }}>
+        <Typography variant="subtitle2">Factory enquiry · {party}</Typography>
+        <Typography variant="caption" color="text.secondary">Goes to the Factory sheet when you save the call; the Factory gives the EQ number</Typography>
+      </Box>
+      <Box sx={{ p: 2, display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
+        {sel('type', 'Type', lists.types)}
+        {sel('quality', 'Quality', plain(lists.qualities))}
+        <TextField size="small" label="SIZE / GSM" value={value.sizeGsm} onChange={set('sizeGsm')} fullWidth placeholder="e.g. 83.8*85.1*230"
+          slotProps={{ inputLabel: { shrink: true } }} />
+        <TextField size="small" label="Qty (kg)" value={value.qty} onChange={set('qty')} required fullWidth error={!factoryQtyOk(value.qty)}
+          slotProps={{ htmlInput: { inputMode: 'decimal' } }} />
+        {sel('mode', 'Mode of Communication', plain(lists.modes))}
+        {sel('salesPerson', 'Sales Person Name', plain(lists.salesPeople))}
+        {sel('location', 'Location', plain(lists.locations))}
+      </Box>
+    </Box>
+  );
+}
+
+const factoryQtyOk = (q: string) => /^\d+(\.\d+)?$/.test(q.replace(/,/g, '').trim()) && Number(q.replace(/,/g, '')) > 0;
+export const factoryEnquiryComplete = (e: FactoryEnquiryPayload) =>
+  !!(e.type && e.quality && e.mode && e.salesPerson && e.location && factoryQtyOk(e.qty));
 
 /** BRIGHT PAPER -> BP, SHRI JAY AMBE ENTERPRISES -> SJAE, SHRI JAY AMBE GODOWN -> SJAE Godown */
 export const firmShort = (f: string) =>

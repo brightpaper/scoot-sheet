@@ -2,7 +2,7 @@ import { HttpError, requireUser } from './_lib/auth.js';
 import { companyById, FACTORY, INDENT } from './_lib/config.js';
 import { handler, qs } from './_lib/http.js';
 import { addEnquiry, answerStep3, enquiriesFor, indentCompany, partyKey, readEnquiries } from './_lib/indent.js';
-import { answerFactoryStep2, readFactoryEnquiries } from './_lib/factory.js';
+import { addFactoryEnquiry, answerFactoryStep2, readFactoryEnquiries } from './_lib/factory.js';
 import { loadCompany } from './_lib/load.js';
 import { scopeFor } from './_lib/scope.js';
 
@@ -14,6 +14,8 @@ const title = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCa
  *   GET  /api/indent?company=bp&code=CA0001         -> { enquiries, options }
  *   POST { action: 'enquiry', company, code, ... }  -> new enquiry, returns its EQ number
  *   POST { action: 'status', company, code, eq, status: YES|NO, supplier, qty, remark }
+ *   POST { action: 'enquiry', target: 'factory', company: 'sjae', code, type, mode, sizeGsm, quality, qty, salesPerson, location }
+ *        -> new Factory enquiry through the Factory script (its own EQ number)
  *   POST { action: 'status', source: 'factory', company: 'sjae', code, eq, status, quality, size, gsm, qty, reason }
  *        -> the Factory YES / NO, through the Factory Inbox (SJAE parties only)
  */
@@ -74,11 +76,29 @@ export default handler(async (req) => {
       options: {
         firm: INDENT.firmOf[c.id], firms: INDENT.firms, salesPeople: INDENT.salesPeople, doers: INDENT.doers,
         modes: INDENT.modes, locations: INDENT.locations, suppliers: INDENT.suppliers, salesPerson: u.owner ? '' : own,
-        ...(c.id === 'sjae' ? { factory: { qualities: FACTORY.qualities, noReasons: FACTORY.noReasons, formUrl: FACTORY.formUrl } } : {}),
+        ...(c.id === 'sjae' ? { factory: { qualities: FACTORY.qualities, noReasons: FACTORY.noReasons, types: FACTORY.types, modes: FACTORY.modes, salesPeople: FACTORY.salesPeople, locations: FACTORY.locations } } : {}),
       },
     };
   }
   if (req.method !== 'POST') throw new HttpError(405, 'Use GET or POST.');
+
+  // SJAE: a new Factory enquiry for the party being called (Log call, Order milega)
+  if (b.action === 'enquiry' && b.target === 'factory') {
+    if (c.id !== 'sjae') throw new HttpError(400, 'Factory enquiries belong to SJAE.');
+    const qty = Number(str(b.qty).replace(/,/g, ''));
+    const e = {
+      type: str(b.type), party: party.name, mode: str(b.mode), sizeGsm: str(b.sizeGsm).replace(/\s+/g, ' '),
+      quality: str(b.quality), qty, salesPerson: str(b.salesPerson), location: str(b.location),
+    };
+    const missing = [
+      !FACTORY.types.some((t) => t.value === e.type) && 'Type', !FACTORY.modes.includes(e.mode) && 'Mode of Communication',
+      !FACTORY.qualities.includes(e.quality) && 'Quality', !(Number.isFinite(qty) && qty > 0) && 'Qty (kg)',
+      !FACTORY.salesPeople.includes(e.salesPerson) && 'Sales Person Name', !FACTORY.locations.includes(e.location) && 'Location',
+    ].filter(Boolean);
+    if (missing.length) throw new HttpError(400, `Please fill: ${missing.join(', ')}.`);
+    const eq = await addFactoryEnquiry(e);
+    return { eq, msg: `Factory enquiry ${eq} sent.` };
+  }
 
   if (b.action === 'enquiry') {
     const e = {

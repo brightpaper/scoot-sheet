@@ -201,7 +201,10 @@ export interface IndentOptions {
   firm: string; firms: string[]; salesPeople: string[]; doers: string[]; modes: string[];
   locations: string[]; suppliers: string[]; salesPerson: string;
   /** SJAE only: the Factory step form's lists, for the YES / NO of Factory enquiries */
-  factory?: { qualities: string[]; noReasons: string[]; formUrl: string };
+  factory?: {
+    qualities: string[]; noReasons: string[]; types: { value: string; label: string }[];
+    modes: string[]; salesPeople: string[]; locations: string[];
+  };
 }
 export const fetchIndent = (company: string, code: string) =>
   call<{ enquiries: IndentEnquiry[]; options: IndentOptions }>(`/api/indent?company=${encodeURIComponent(company)}&code=${encodeURIComponent(code)}`);
@@ -214,6 +217,12 @@ export const postEnquiry = (company: string, code: string, e: EnquiryPayload) =>
 export const postIndentStatus = (company: string, code: string, a: { eq: string; status: 'YES' | 'NO'; supplier: string; qty: string; remark: string }) =>
   call<{ msg: string }>('/api/indent', { method: 'POST', body: JSON.stringify({ action: 'status', company, code, ...a }) })
     .then((r) => { clearSheetCache(); return r; });
+/** New Factory enquiry (SJAE) for the party being called: the Factory script gives the EQ number. */
+export interface FactoryEnquiryPayload { type: string; mode: string; sizeGsm: string; quality: string; qty: string; salesPerson: string; location: string }
+export const postFactoryEnquiry = (company: string, code: string, e: FactoryEnquiryPayload) =>
+  call<{ eq: string; msg: string }>('/api/indent', { method: 'POST', body: JSON.stringify({ action: 'enquiry', target: 'factory', company, code, ...e }) })
+    .then((r) => { clearSheetCache(); return r; });
+
 /** Factory enquiry YES / NO (SJAE): goes to the Factory Inbox, the Factory sheet shows it within a minute or two. */
 export interface FactoryAnswer { eq: string; status: 'YES' | 'NO'; quality: string; size: string; gsm: string; qty: string; reason: string }
 export const postFactoryStatus = (company: string, code: string, a: FactoryAnswer) =>
