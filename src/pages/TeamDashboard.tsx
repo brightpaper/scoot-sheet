@@ -321,6 +321,9 @@ export default function TeamDashboard() {
   const setView = (v: View) => setParams(v === 'calls' ? {} : { view: v }, { replace: true });
   const [crrTab, setCrrTab] = useState(0);
   const [source, setSource] = useState<Source>('all');
+  // the Factory FMS belongs to SJAE: Bright Paper has only Surat Indent
+  const hasFactory = companyId === 'sjae';
+  const src: Source = hasFactory ? source : 'indent';
   const [by, setBy] = useState<EnquiryBy>('doer');
   // the lost / stopped lists start folded away
   const [showLists, setShowLists] = useState(false);
@@ -404,7 +407,7 @@ export default function TeamDashboard() {
           subtitle={view === 'calls'
             ? <>Calls and follow ups for <b>{mkLabel(refMonth)}</b> · {filteredRows.length} approved parties</>
             : view === 'crr'
-              ? <>Existing parties: enquiries to orders (Surat Indent + Factory) and retention · <b>{when}</b></>
+              ? <>Existing parties: enquiries to orders ({hasFactory ? 'Surat Indent + Factory' : 'Surat Indent'}) and retention · <b>{when}</b></>
               : <>New clients: leads to orders and first bills · <b>{when}</b></>}
           actions={<>
             <TextField select size="small" label="View" value={view} onChange={(e) => setView(e.target.value as View)} sx={{ minWidth: 200 }}>
@@ -418,15 +421,17 @@ export default function TeamDashboard() {
         {view === 'crr' && (
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between', pb: 1.5 }}>
             <Box>
-              <Typography variant="h6">CRR ({SOURCE_NAME[source]})</Typography>
+              <Typography variant="h6">CRR ({SOURCE_NAME[src]})</Typography>
               <Typography variant="caption" color="text.secondary">Order Status YES / NO of the enquiries filed in {when}</Typography>
             </Box>
             <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-              <ToggleButtonGroup size="small" exclusive value={source} onChange={(_, v) => v && setSource(v)}>
-                <ToggleButton value="all">All</ToggleButton>
-                <ToggleButton value="indent">Surat Indent</ToggleButton>
-                <ToggleButton value="factory">Factory</ToggleButton>
-              </ToggleButtonGroup>
+              {hasFactory && (
+                <ToggleButtonGroup size="small" exclusive value={source} onChange={(_, v) => v && setSource(v)}>
+                  <ToggleButton value="all">All</ToggleButton>
+                  <ToggleButton value="indent">Surat Indent</ToggleButton>
+                  <ToggleButton value="factory">Factory</ToggleButton>
+                </ToggleButtonGroup>
+              )}
               <ToggleButtonGroup size="small" exclusive value={by} onChange={(_, v) => v && setBy(v)}>
                 <ToggleButton value="doer">By Doer</ToggleButton>
                 <ToggleButton value="salesPerson">By Sales Person</ToggleButton>
@@ -489,7 +494,7 @@ export default function TeamDashboard() {
         </>)}
 
         {view === 'crr' && (<>
-          <EnquirySection companyId={companyId} codes={codes} inMonths={inMonths} billed={billedAmt} noSale={months.every((m) => m > model.maxMonth) ? mkLabel(model.maxMonth) : ''} when={when} palette={viz.series} trendMonths={fy} source={source} by={by} version={data} />
+          <EnquirySection companyId={companyId} codes={codes} inMonths={inMonths} billed={billedAmt} noSale={months.every((m) => m > model.maxMonth) ? mkLabel(model.maxMonth) : ''} when={when} palette={viz.series} trendMonths={fy} source={src} by={by} version={data} />
           <Grid size={{ xs: 12, md: 4 }}>
             <KpiTile color="warning" icon={<LoyaltyOutlined />} label={`Customer retention · Apr–${mkLabel(refMonth)}`} value={d.crr.base ? `${pct(d.crr.retained, d.crr.base)}%` : '–'}
               sub={`${d.crr.retained} of ${d.crr.base} last-FY parties bought again · ${d.crr.lost.length} lost (${fmtMT(d.crr.lost.reduce((a, l) => a + l.lyQty, 0))} last FY)`} onClick={() => openList(0)} hint="Show or hide the lost parties" />
@@ -551,7 +556,7 @@ export default function TeamDashboard() {
               )}
             </FoldCard>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-              Enquiries: Surat Indent and the Factory FMS, by enquiry date, for the months picked. Customer retention: of the parties that bought last financial year,
+              Enquiries: Surat Indent{hasFactory ? ' and the Factory FMS (SJAE only)' : ''}, by enquiry date, for the months picked. Customer retention: of the parties that bought last financial year,
               how many bought again this year up to {mkLabel(refMonth)}. Stopped 3 months: last order 4 months back, nothing since (same as the NBD of CRR page).
               Do Not Deal parties are left out of retention and every other count; the Do Not Deal tile and list show the ones that still got bills (last FY or this FY).
             </Typography>

@@ -25,14 +25,15 @@ export default handler(async (req) => {
   const s = scopeFor(u, await loadCompany(c));
 
   // GET ?all=1: every enquiry of the user's parties (owners also see ones no party matches),
-  // Surat Indent and the Factory FMS. A factory sheet that cannot be read does not hide Surat Indent.
+  // Surat Indent, plus the Factory FMS for SJAE. A factory sheet that cannot be read does not hide Surat Indent.
   if (req.method === 'GET' && qs(req.query.all)) {
     const byKey = new Map(s.parties.map((p) => [partyKey(p.name), p]));
     const warnings: string[] = [];
     const fresh = qs(req.query.fresh) === '1';
+    // the Factory FMS belongs to SJAE: its enquiries count only there, never under Bright Paper
     const [indent, factory] = await Promise.all([
       readEnquiries(fresh),
-      readFactoryEnquiries(fresh).catch((e: Error) => {
+      c.id !== 'sjae' ? [] : readFactoryEnquiries(fresh).catch((e: Error) => {
         console.error('Factory FMS could not be read:', e);
         warnings.push(`Factory enquiries could not be read: ${e.message}`);
         return [];
